@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discord Badge Studio</title>
+  <link rel="stylesheet" href="/app/styles.css" />
+</head>
+
+<body>
+  <div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">
+          <img src="/assets/game-time/eternal.svg" alt="Studio" class="brand-svg-img" />
+        </div>
+        <div class="brand-meta">
+          <div class="brand-title">Badge Studio</div>
+          <div class="brand-sub">DISCORD MAXIMIZER</div>
+        </div>
+      </div>
+
+      <div class="sidebar-search">
+        <svg class="ic" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <input id="navFilterInput" type="text" placeholder="Quick filter..." autocomplete="off" />
+      </div>
+
+      <nav class="nav-groups" id="sidebarNav">
+        <div class="nav-label">WORKSPACE</div>
+        <button class="nav-item active" data-view="dashboard" data-keywords="overview home stats dashboard pipeline">
+          <svg class="ic" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+          <div>
+            <div class="nav-name">Dashboard</div>
+            <div class="nav-desc">Live Pipeline & Overview</div>
+          </div>
+        </button>
+
+        <div class="nav-label">MAXIMIZER</div>
+        <button class="nav-item" data-view="stream"
+          data-keywords="stream streaming live watcher sfu channels servers dave">
+          <svg class="ic" viewBox="0 0 24 24">
+            <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+            <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+            <circle cx="12" cy="12" r="2" />
+            <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+            <path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1" />
+          </svg>
+          <div>
+            <div class="nav-name">Streaming Studio</div>
+            <div class="nav-desc">Live Watcher, SFU & Servers</div>
+          </div>
+        </button>
+        <button class="nav-item" data-view="games" data-keywords="games time variety standins schedule daily 24h">
+          <svg class="ic" viewBox="0 0 24 24">
+            <rect x="2" y="6" width="20" height="12" rx="4" />
+            <path d="M6 12h4" />
+            <path d="M8 10v4" />
+            <circle cx="15.5" cy="11" r="1" />
+            <circle cx="17.5" cy="13" r="1" />
+          </svg>
+          <div>
+            <div class="nav-name">Games Studio</div>
+            <div class="nav-desc">Time, Variety & Stand-Ins</div>
+          </div>
+        </button>
+        <button class="nav-item" data-view="console" data-keywords="console logs output science telemetry errors">
+          <svg class="ic" viewBox="0 0 24 24">
+            <polyline points="4 17 10 11 4 5" />
+            <line x1="12" y1="19" x2="20" y2="19" />
+          </svg>
+          <div>
+            <div class="nav-name">Live Console</div>
+            <div class="nav-desc">Realtime Telemetry Logs</div>
+          </div>
+        </button>
+        <button class="nav-item" data-view="settings"
+          data-keywords="settings config credentials token cookie reset wipe env">
+          <svg class="ic" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <div>
+            <div class="nav-name">Configuration</div>
+            <div class="nav-desc">Tokens, Cookies & Reset</div>
+          </div>
+        </button>
+
+        <div class="nav-label">PROFILE &amp; BADGES</div>
+        <button class="nav-item" data-view="profile" data-keywords="profile badges inspector user id nitro boost">
+          <svg class="ic" viewBox="0 0 24 24">
+            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+          <div>
+            <div class="nav-name">Profile</div>
+            <div class="nav-desc">Profile Inspector</div>
+          </div>
+        </button>
+        <button class="nav-item" data-view="badges"
+          data-keywords="badge studio library catalog tiers rarity claimable guide progression achievements">
+          <svg class="ic" viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="5" />
+            <path d="M8.5 12.9 7 21l5-3 5 3-1.5-8.1" />
+          </svg>
+          <div>
+            <div class="nav-name">Badge Studio</div>
+            <div class="nav-desc">Library, Tiers &amp; Rarity</div>
+          </div>
+        </button>
+        <button class="nav-item" data-view="hypesquad"
+          data-keywords="hypesquad house bravery brilliance balance claim badge switch leave">
+          <svg class="ic" viewBox="0 0 24 24">
+            <polygon points="12 2 19 6.5 19 15.5 12 22 5 15.5 5 6.5 12 2" />
+            <polyline points="8.5 10.5 12 14 15.5 10.5" />
+          </svg>
+          <div>
+            <div class="nav-name">HypeSquad</div>
+            <div class="nav-desc">Instant House Claim</div>
+          </div>
+        </button>
+
+        <div class="nav-label">SUPPORT</div>
+        <button class="nav-item" data-view="support"
+          data-keywords="support discord server ticket hosting 24/7 cloud github original repo help">
+          <svg class="ic" viewBox="0 0 24 24">
+            <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+            <path
+              d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+          </svg>
+          <div>
+            <div class="nav-name">Support &amp; Hosting</div>
+            <div class="nav-desc">Tickets, 24/7 Cloud &amp; Repo</div>
+          </div>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn-neuo btn-block" id="btnQuickWipeNav" title="Reset session credentials">
+          <svg class="ic" viewBox="0 0 24 24">
+            <rect x="3" y="11" width="18" height="11" rx="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+          <span>RESET SESSION</span>
+        </button>
+        <div class="instance-bar">
+          <div>
+            <div class="inst-k">PIPELINE STATE</div>
+            <div class="inst-v" id="sidebarInstanceText">SESSION STANDBY</div>
+          </div>
+          <div class="status-pill-mini" id="sidebarStatusDot">
+            <span class="dot"></span>
+            <span id="sidebarReadyText">READY</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Viewport -->
+    <main class="main-area">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="crumb-root">Badge Studio</span>
+          <span class="crumb-sep">/</span>
+          <span class="crumb-current" id="topbarTitle">Dashboard</span>
+          <span class="top-badge" id="topbarEngineBadge">IDLE · NO ACTIVE PIPELINE</span>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" id="btnTopRefresh" title="Refresh All Data">
+            <svg class="ic" viewBox="0 0 24 24">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+          </button>
+          <button class="icon-btn" id="btnTopProfile" title="Inspect My Profile">
+            <svg class="ic" viewBox="0 0 24 24">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+          </button>
+          <button class="icon-btn" id="btnTopSettings" title="Open Configuration">
+            <svg class="ic" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Views Container -->
+      <div class="views-wrap">
+        <!-- VIEW 1: DASHBOARD -->
+        <section class="view active" id="view-dashboard">
+          <div class="page-head">
+            <div>
+              <h1>Dashboard</h1>
+              <p class="subtitle">Discord Progression Telemetry, Game Activity &amp; Go Live Streaming Overview</p>
+            </div>
+            <div class="head-actions">
+              <button class="btn-neuo" id="btnDashMyProfile">
+                <svg class="ic" viewBox="0 0 24 24">
+                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+                <span>SHOW MY PROFILE</span>
+              </button>
+              <button class="btn-neuo" id="btnDashStartDaily">
+                <img src="/assets/game-time/eternal.svg" class="btn-asset-ic" alt="" />
+                <span>DAILY 24H GAMES</span>
+              </button>
+              <button class="btn-primary" id="btnDashGoStream">
+                <img src="/assets/streaming/phenomenon.svg" class="btn-asset-ic" alt="" />
+                <span>OPEN STREAM STUDIO</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 KPI Row -->
+          <div class="kpi-grid">
+            <div class="neuo-card kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Game Variety</span>
+                <img id="dashVarietyImg" src="/assets/game-variety/sampler.svg" class="kpi-badge-img" alt="Variety" />
+              </div>
+              <div class="kpi-value" id="dashVarietyCount">0</div>
+              <div class="kpi-sub green" id="dashVarietySub">Tier 0 · Live Profile · Next: Sampler (2)</div>
+            </div>
+
+            <div class="neuo-card kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Game Time</span>
+                <img id="dashGameTimeImg" src="/assets/game-time/casual.svg" class="kpi-badge-img" alt="Game Time" />
+              </div>
+              <div class="kpi-value" id="dashGameTimeHours">0.0h</div>
+              <div class="kpi-sub green" id="dashGameTimeSub">Tier 0 · Live Profile · 0.00 / 24h today</div>
+            </div>
+
+            <div class="neuo-card kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Streaming Hours</span>
+                <img id="dashStreamImg" src="/assets/streaming/newcomer.svg" class="kpi-badge-img" alt="Streaming" />
+              </div>
+              <div class="kpi-value" id="dashStreamHours">0.0h</div>
+              <div class="kpi-sub" id="dashStreamSub">Tier 0 · Alt watcher standby</div>
+            </div>
+
+            <div class="neuo-card kpi-card kpi-ring-card">
+              <div>
+                <div class="kpi-label">Auth &amp; Engine Readiness</div>
+                <div class="kpi-value" id="dashHealthPct">0%</div>
+                <div class="kpi-sub green" id="dashHealthSub">Checking credentials...</div>
+              </div>
+              <svg class="ring-svg" viewBox="0 0 64 64">
+                <circle class="ring-bg" cx="32" cy="32" r="26" />
+                <circle class="ring-fg" id="dashHealthRing" cx="32" cy="32" r="26" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- Middle Row: Pipeline Breakdown + Monitor -->
+          <div class="dash-mid-grid">
+            <div class="neuo-card panel-breakdown">
+              <div class="panel-head">
+                <h3>Badge Progression Breakdown</h3>
+                <span class="pill-live" id="dashBreakdownPill">SYNCED</span>
+              </div>
+
+              <div class="breakdown-half-label">LIVE PROFILE (DISCORD API)</div>
+              <div class="breakdown-body">
+                <div class="big-donut-wrap">
+                  <svg class="donut-svg" viewBox="0 0 120 120">
+                    <circle class="donut-track" cx="60" cy="60" r="48" />
+                    <circle class="donut-seg1" id="donutGameSeg" cx="60" cy="60" r="48" />
+                    <circle class="donut-seg2" id="donutStreamSeg" cx="60" cy="60" r="48" />
+                  </svg>
+                  <div class="donut-center">
+                    <div class="donut-num" id="dashDonutTotal">0</div>
+                    <div class="donut-cap">Live Hours</div>
+                  </div>
+                </div>
+                <div class="breakdown-stats">
+                  <div class="b-stat">
+                    <span class="dot-sm dot-green"></span>
+                    <div>
+                      <div class="b-k">Variety Titles (Live)</div>
+                      <div class="b-v" id="bdVariety">0 / 2</div>
+                    </div>
+                  </div>
+                  <div class="b-stat">
+                    <span class="dot-sm dot-teal"></span>
+                    <div>
+                      <div class="b-k">Game Time (Live)</div>
+                      <div class="b-v" id="bdLiveGameHours">0.0h</div>
+                    </div>
+                  </div>
+                  <div class="b-stat">
+                    <span class="dot-sm dot-amber"></span>
+                    <div>
+                      <div class="b-k">Streaming (Live)</div>
+                      <div class="b-v" id="bdLiveStreamHours">0.0h</div>
+                    </div>
+                  </div>
+                  <div class="b-stat">
+                    <span class="dot-sm dot-lime"></span>
+                    <div>
+                      <div class="b-k">Stream v8 · Alt Watcher</div>
+                      <div class="b-v"><span id="bdStreamState">Offline</span> · <span
+                          id="bdWatcherState">Standby</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="breakdown-separator">
+                <span class="breakdown-sep-line"></span>
+                <span class="breakdown-sep-label">CLAIMED IN THIS APP</span>
+                <span class="breakdown-sep-line"></span>
+              </div>
+
+              <div class="breakdown-body">
+                <div class="big-donut-wrap">
+                  <svg class="donut-svg" viewBox="0 0 120 120">
+                    <circle class="donut-track" cx="60" cy="60" r="48" />
+                    <circle class="donut-seg1" id="donutAppGameSeg" cx="60" cy="60" r="48" />
+                    <circle class="donut-seg2" id="donutAppStreamSeg" cx="60" cy="60" r="48" />
+                  </svg>
+                  <div class="donut-center">
+                    <div class="donut-num" id="dashAppDonutTotal">0.0h</div>
+                    <div class="donut-cap">App Hours</div>
+                  </div>
+                </div>
+                <div class="breakdown-stats breakdown-app-stats">
+                  <div class="b-stat">
+                    <span class="dot-sm dot-green"></span>
+                    <div>
+                      <div class="b-k">Games Claimed</div>
+                      <div class="b-v" id="bdAppGames">0 titles</div>
+                    </div>
+                  </div>
+                  <div class="b-stat">
+                    <span class="dot-sm dot-teal"></span>
+                    <div>
+                      <div class="b-k">Game Hours Claimed</div>
+                      <div class="b-v" id="bdAppGameHours">0.0h</div>
+                    </div>
+                  </div>
+                  <div class="b-stat">
+                    <span class="dot-sm dot-amber"></span>
+                    <div>
+                      <div class="b-k">Stream Hours Claimed</div>
+                      <div class="b-v" id="bdAppStreamHours">0.0h (0 sess)</div>
+                    </div>
+                  </div>
+                  <div class="b-stat">
+                    <span class="dot-sm dot-lime"></span>
+                    <div>
+                      <div class="b-k">Daily Games Budget</div>
+                      <div class="b-v" id="bdDailyLeft">50 / 50 left</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="dash-right-col">
+              <div class="mini-pair">
+                <div class="neuo-card mini-card">
+                  <div class="mini-head">
+                    <div class="mini-icon-box">
+                      <svg class="ic" viewBox="0 0 24 24">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                      </svg>
+                    </div>
+                    <span>Active Workers</span>
+                  </div>
+                  <div class="mini-val" id="dashActiveWorkers">0</div>
+                </div>
+                <div class="neuo-card mini-card">
+                  <div class="mini-head">
+                    <div class="mini-icon-box">
+                      <svg class="ic" viewBox="0 0 24 24">
+                        <path d="M5 12h14" />
+                        <path d="m12 5 7 7-7 7" />
+                      </svg>
+                    </div>
+                    <span>Daily Budget Used</span>
+                  </div>
+                  <div class="mini-val" id="dashDailyUsedPct">0%</div>
+                </div>
+              </div>
+
+              <div class="neuo-card spark-card">
+                <div class="panel-head">
+                  <h3>Live Telemetry Activity Pulse</h3>
+                  <span class="mono-meta" id="dashSparkMeta">DAVE &amp; SCIENCE TELEMETRY</span>
+                </div>
+                <div class="spark-canvas-wrap">
+                  <canvas id="dashSparkCanvas" height="120"></canvas>
+                </div>
+                <div class="spark-footer">
+                  <div class="spark-quota-row">
+                    <span class="b-k">Daily Hours Quota</span>
+                    <span class="mono-meta" id="dashQuotaSummary">0.00 / 24h</span>
+                  </div>
+                  <div class="progress-rail">
+                    <div class="progress-fill" id="dashDailyBarFill" style="width: 0%"></div>
+                  </div>
+                  <div class="telemetry-foot-pills">
+                    <span class="t-pill" id="dashPulseRateGuard">Rate Guard: OK</span>
+                    <span class="t-pill" id="dashPulseScience">Science: Ready</span>
+                    <span class="t-pill" id="dashPulseStream">Stream v8: Idle</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Row: Mini Console + Hero Capability Card -->
+          <div class="dash-bot-grid">
+            <div class="neuo-card console-card">
+              <div class="panel-head">
+                <h3>Console</h3>
+                <div class="console-tools">
+                  <button class="icon-btn-sm" id="btnDashClearLogs" title="Clear logs">
+                    <svg class="ic" viewBox="0 0 24 24">
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                    </svg>
+                  </button>
+                  <button class="icon-btn-sm" id="btnDashCopyLogs" title="Copy logs">
+                    <svg class="ic" viewBox="0 0 24 24">
+                      <rect x="9" y="9" width="13" height="13" rx="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                  </button>
+                  <span class="pill-live">STREAM</span>
+                </div>
+              </div>
+              <div class="terminal-box" id="dashConsoleBox"></div>
+            </div>
+
+            <div class="neuo-card hero-card">
+              <div class="hero-top">
+                <span class="pill-live">BADGE STACK</span>
+                <span class="mono-meta" id="dashHeroCaps">CRYPTO · DAVE · FFMPEG</span>
+              </div>
+              <div class="hero-tier-row">
+                <img id="heroGameTimeSvg" src="/assets/game-time/eternal.svg" alt="Game Time" />
+                <img id="heroVarietySvg" src="/assets/game-variety/universalist.svg" alt="Game Variety" />
+                <img id="heroStreamSvg" src="/assets/streaming/phenomenon.svg" alt="Streaming" />
+              </div>
+              <div class="hero-num" id="dashCatalogCount">10,000+</div>
+              <div class="hero-plan">Full Tier Targets: Game Time 5,000h · Game Variety 100 · Streaming 5,000h</div>
+              <p class="hero-desc">Headless Gateway v9 + Voice v8 DAVE E2EE media streaming alongside 24h-cap-compliant
+                <code>/api/v9/science</code> game progression.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: GAMES STUDIO -->
+        <section class="view" id="view-games">
+          <div class="page-head">
+            <div>
+              <h1>Games Studio</h1>
+              <p class="subtitle">Daily 24h Endpoint Cap Engine, Desktop Stand-Ins &amp; Game Variety Claiming</p>
+            </div>
+            <div class="head-actions">
+              <button class="btn-danger hidden" id="btnGamesStop">
+                <svg class="ic" viewBox="0 0 24 24">
+                  <rect x="6" y="6" width="12" height="12" rx="2" />
+                </svg>
+                <span>STOP ACTIVE TASK</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dual Hero Tier Cards with assets/game-time & assets/game-variety -->
+          <div class="dual-hero-grid">
+            <div class="neuo-card tier-hero-card">
+              <div class="tier-hero-left">
+                <img id="gamesTimeCurrentImg" src="/assets/game-time/casual.svg" class="tier-hero-svg"
+                  alt="Game Time" />
+                <div>
+                  <div class="tier-eyebrow">GAME TIME BADGE TRACK</div>
+                  <div class="tier-title" id="gamesTimeTitle">Tier 0 · Unranked</div>
+                  <div class="tier-meta" id="gamesTimeMeta">0.0 / 1h to Casual</div>
+                </div>
+              </div>
+              <div class="tier-progress-wrap">
+                <div class="progress-rail">
+                  <div class="progress-fill" id="gamesTimeBar" style="width:0%"></div>
+                </div>
+                <span class="pct-label" id="gamesTimePct">0%</span>
+              </div>
+              <div class="tier-strip" id="gamesTimeStrip"></div>
+            </div>
+
+            <div class="neuo-card tier-hero-card">
+              <div class="tier-hero-left">
+                <img id="gamesVarietyCurrentImg" src="/assets/game-variety/sampler.svg" class="tier-hero-svg"
+                  alt="Game Variety" />
+                <div>
+                  <div class="tier-eyebrow">GAME VARIETY BADGE TRACK</div>
+                  <div class="tier-title" id="gamesVarietyTitle">Tier 0 · Unranked</div>
+                  <div class="tier-meta" id="gamesVarietyMeta">0 / 2 games to Sampler</div>
+                </div>
+              </div>
+              <div class="tier-progress-wrap">
+                <div class="progress-rail">
+                  <div class="progress-fill" id="gamesVarietyBar" style="width:0%"></div>
+                </div>
+                <span class="pct-label" id="gamesVarietyPct">0%</span>
+              </div>
+              <div class="tier-strip" id="gamesVarietyStrip"></div>
+            </div>
+          </div>
+
+          <!-- Active Job Banner -->
+          <div class="neuo-card job-banner hidden" id="gamesJobBanner">
+            <div class="job-left">
+              <span class="pill-live">RUNNING</span>
+              <div>
+                <div class="job-title" id="gamesJobTitle">Processing...</div>
+                <div class="job-sub" id="gamesJobSub">0 / 0</div>
+              </div>
+            </div>
+            <div class="job-bar-box">
+              <div class="progress-rail">
+                <div class="progress-fill" id="gamesJobBar" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-Tabs -->
+          <div class="seg-tabs" id="gamesSegTabs">
+            <button class="seg-tab active" data-gtab="daily">Daily 24h Endpoint Mode</button>
+            <button class="seg-tab" data-gtab="standins">Desktop Stand-Ins Mode</button>
+            <button class="seg-tab" data-gtab="variety">Game Variety Booster &amp; Fingerprint</button>
+          </div>
+
+          <!-- Tab: Daily 24h -->
+          <div class="gtab-panel active" id="gtab-daily">
+            <div class="two-col-grid">
+              <div class="neuo-card form-card">
+                <div class="panel-head">
+                  <h3>Daily 24h Endpoint Batch (`/api/v9/science`)</h3>
+                  <span class="pill-live" id="dailyResetDate">TODAY</span>
+                </div>
+                <p class="helper-txt">Discord enforces a 24-hour/day telemetry cap and may ignore pure `/api/v9/science`
+                  Game Time hours on some accounts. For guaranteed Game Time hours, use <b>Desktop Stand-Ins Mode</b>
+                  with Discord Desktop open.</p>
+                <div class="field-row">
+                  <div class="field">
+                    <label>HOURS PER TITLE (DEFAULT 0.5H)</label>
+                    <input id="dailyHoursPerTitle" class="neuo-input" type="number" step="0.05" min="0.05" max="24"
+                      value="0.5" />
+                  </div>
+                  <div class="field">
+                    <label>TITLES IN BATCH (0 = REMAINING CAP)</label>
+                    <input id="dailyTitleCount" class="neuo-input" type="number" min="0" max="48" value="0" />
+                  </div>
+                </div>
+                <div class="daily-meter-card">
+                  <div class="meter-row">
+                    <span>Today's Progress</span>
+                    <strong id="dailyMeterLabel">0 / 48 titles · 0.00 / 24.00h</strong>
+                  </div>
+                  <div class="progress-rail">
+                    <div class="progress-fill" id="dailyMeterFill" style="width:0%"></div>
+                  </div>
+                </div>
+                <div class="btn-row">
+                  <button class="btn-primary" id="btnStartDaily">
+                    <img src="/assets/game-time/committed.svg" class="btn-asset-ic" alt="" />
+                    <span>RUN DAILY 24H BATCH NOW</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="neuo-card form-card">
+                <div class="panel-head">
+                  <h3>Automated Daily OS Schedule</h3>
+                  <span class="mono-meta" id="schedStatusBadge">NOT SCHEDULED</span>
+                </div>
+                <p class="helper-txt">Install a headless Windows Task Scheduler (or Linux cron) job to run `games.py
+                  --run` automatically every day at your chosen time.</p>
+                <div class="field-row">
+                  <div class="field">
+                    <label>DAILY TRIGGER TIME (24H HH:MM)</label>
+                    <input id="schedTimeInput" class="neuo-input" type="time" value="09:00" />
+                  </div>
+                </div>
+                <div class="btn-row">
+                  <button class="btn-neuo btn-accent-border" id="btnInstallSched">INSTALL DAILY SCHEDULE</button>
+                  <button class="btn-neuo" id="btnRemoveSched">REMOVE SCHEDULE</button>
+                </div>
+                <pre class="mini-pre" id="schedDetailsBox">No active daily task configured.</pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab: Stand-Ins -->
+          <div class="gtab-panel" id="gtab-standins">
+            <div class="two-col-grid">
+              <div class="neuo-card form-card">
+                <div class="panel-head">
+                  <h3>Select Detectable Game Binaries</h3>
+                  <span class="mono-meta" id="standinSelectedCount">0 selected</span>
+                </div>
+                <div class="field-row">
+                  <div class="field">
+                    <label>SEARCH CATALOG (10,000+ DETECTABLE GAMES)</label>
+                    <input id="standinSearchInput" class="neuo-input" type="text"
+                      placeholder="Search title or executable (e.g. Valorant, Minecraft, Apex)..." />
+                  </div>
+                  <div class="field field-sm">
+                    <label>DURATION (HOURS)</label>
+                    <input id="standinHoursInput" class="neuo-input" type="number" step="0.25" min="0.1" max="48"
+                      value="1.0" />
+                  </div>
+                </div>
+                <div class="catalog-list" id="standinCatalogList"></div>
+                <div class="selected-chips" id="standinSelectedChips"></div>
+                <div class="btn-row">
+                  <button class="btn-primary" id="btnStartStandins">
+                    <img src="/assets/game-time/ironclad.svg" class="btn-asset-ic" alt="" />
+                    <span>LAUNCH DESKTOP STAND-INS</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="neuo-card form-card">
+                <div class="panel-head">
+                  <h3>Active Child Processes &amp; Discord IPC</h3>
+                  <span class="mono-meta" id="standinIpcLabel">IPC IDLE</span>
+                </div>
+                <p class="helper-txt">Harmless background stand-in executables let the official Discord Desktop app
+                  detect genuine local gameplay without GPU usage.</p>
+                <div class="standin-procs-list" id="standinProcsBox">
+                  <div class="empty-note">No stand-in processes running.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab: Variety & Fingerprint -->
+          <div class="gtab-panel" id="gtab-variety">
+            <div class="two-col-grid">
+              <div class="neuo-card form-card">
+                <div class="panel-head">
+                  <h3>Game Variety Claimer</h3>
+                  <span class="mono-meta">MAX TIER: UNIVERSALIST (100+)</span>
+                </div>
+                <div class="field-row">
+                  <div class="field">
+                    <label>UNIQUE GAMES TO CLAIM</label>
+                    <input id="varietyCountInput" class="neuo-input" type="number" min="1" max="300" value="25" />
+                  </div>
+                  <div class="field">
+                    <label>HOURS SIMULATED PER GAME</label>
+                    <input id="varietyHoursInput" class="neuo-input" type="number" step="0.05" min="0.02" max="24"
+                      value="1" />
+                  </div>
+                </div>
+                <label class="toggle-row">
+                  <input type="checkbox" id="varietyShuffleToggle" />
+                  <span class="neuo-switch"></span>
+                  <span>Shuffle unclaimed catalog titles randomly</span>
+                </label>
+                <div class="btn-row">
+                  <button class="btn-primary" id="btnStartVariety">
+                    <img src="/assets/game-variety/universalist.svg" class="btn-asset-ic" alt="" />
+                    <span>CLAIM UNIQUE TITLES</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="neuo-card form-card">
+                <div class="panel-head">
+                  <h3>Executable Fingerprint (`session.json`)</h3>
+                  <span class="mono-meta">BLAKE2S SIGNATURE</span>
+                </div>
+                <p class="helper-txt">Generate a deterministic 32-character executable signature hash or supply a custom
+                  hash for `/api/v9/science` game events.</p>
+                <div class="field">
+                  <label>CURRENT FINGERPRINT HASH</label>
+                  <input id="gamesFingerprintInput" class="neuo-input mono" type="text"
+                    placeholder="Leave blank to auto-generate signature..." />
+                </div>
+                <div class="btn-row">
+                  <button class="btn-neuo btn-accent-border" id="btnGenFingerprint">AUTO-GENERATE &amp; SAVE</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: STREAMING STUDIO -->
+        <section class="view" id="view-stream">
+          <div class="page-head">
+            <div>
+              <h1>Streaming Studio</h1>
+              <p class="subtitle">Headless Gateway v9 + Voice v8 + DAVE MLS E2EE + Alt Watcher Receiver &amp; Server
+                Explorer</p>
+            </div>
+            <div class="head-actions">
+              <button class="btn-neuo" id="btnStreamCheckConsent">
+                <svg class="ic" viewBox="0 0 24 24">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+                <span>VERIFY CONSENT &amp; BADGE</span>
+              </button>
+              <button class="btn-neuo hidden" id="btnStreamRejoin">FORCE REJOIN VC</button>
+              <button class="btn-primary" id="btnStreamStart">
+                <img src="/assets/streaming/phenomenon.svg" class="btn-asset-ic" alt="" />
+                <span>START GO LIVE STREAM</span>
+              </button>
+              <button class="btn-danger hidden" id="btnStreamStop">
+                <svg class="ic" viewBox="0 0 24 24">
+                  <rect x="6" y="6" width="12" height="12" rx="2" />
+                </svg>
+                <span>STOP &amp; FLUSH CYCLE</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Streaming Tier Hero + Live Preview Frame -->
+          <div class="stream-top-grid">
+            <div class="neuo-card tier-hero-card">
+              <div class="tier-hero-left">
+                <img id="streamCurrentImg" src="/assets/streaming/newcomer.svg" class="tier-hero-svg" alt="Streaming" />
+                <div>
+                  <div class="tier-eyebrow">DISCORD STREAMING BADGE (ID 19)</div>
+                  <div class="tier-title" id="streamTierTitle">Tier 0 · Unranked</div>
+                  <div class="tier-meta" id="streamTierMeta">0.00h logged · 0 / 1h to Newcomer</div>
+                </div>
+              </div>
+              <div class="tier-progress-wrap">
+                <div class="progress-rail">
+                  <div class="progress-fill" id="streamTierBar" style="width:0%"></div>
+                </div>
+                <span class="pct-label" id="streamTierPct">0%</span>
+              </div>
+              <div class="tier-strip" id="streamTierStrip"></div>
+            </div>
+
+            <div class="neuo-card preview-card">
+              <div class="panel-head">
+                <h3>Stream Frame &amp; Preview (`/streams/.../preview`)</h3>
+                <span class="mono-meta" id="streamMediaSourceLabel">assets/video.mp4</span>
+              </div>
+              <div class="preview-frame" id="streamPreviewFrame">
+                <img id="streamPreviewImg" class="hidden" alt="Stream Preview" />
+                <div class="preview-placeholder" id="streamPreviewPlaceholder">
+                  <img src="/assets/streaming/star.svg" class="preview-idle-svg" alt="" />
+                  <div>Preview JPEG uploads every 5m while live</div>
+                </div>
+                <div class="live-corner-pill hidden" id="streamLiveCorner">ON AIR</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- End to End Pipeline Nodes -->
+          <div class="neuo-card pipeline-map-card">
+            <div class="panel-head">
+              <h3>Live Voice v8 + DAVE E2EE + Alt Watcher Signal Path</h3>
+              <span class="mono-meta" id="streamCycleTimerMeta">CYCLE CAP: 10h 00m (AUTO FLUSH)</span>
+            </div>
+            <div class="pipe-nodes">
+              <div class="pipe-node" id="nodeGateway">
+                <div class="node-dot"></div>
+                <div class="node-title">Gateway v9</div>
+                <div class="node-sub" id="nodeGatewaySub">op 41 + op 2</div>
+              </div>
+              <div class="pipe-arrow"></div>
+              <div class="pipe-node" id="nodeVoice">
+                <div class="node-dot"></div>
+                <div class="node-title">Voice WS v8</div>
+                <div class="node-sub" id="nodeVoiceSub">op 4 flags: 2 + UDP</div>
+              </div>
+              <div class="pipe-arrow"></div>
+              <div class="pipe-node" id="nodeStreamRtc">
+                <div class="node-dot"></div>
+                <div class="node-title">Stream RTC v8</div>
+                <div class="node-sub" id="nodeStreamRtcSub">DAVE MLS + H.264</div>
+              </div>
+              <div class="pipe-arrow"></div>
+              <div class="pipe-node" id="nodeScience">
+                <div class="node-dot"></div>
+                <div class="node-title">SFU &amp; /science</div>
+                <div class="node-sub" id="nodeScienceSub">HTTP 204 Pending</div>
+              </div>
+              <div class="pipe-arrow"></div>
+              <div class="pipe-node" id="nodeWatcher">
+                <div class="node-dot"></div>
+                <div class="node-title">Alt Watcher Rx</div>
+                <div class="node-sub" id="nodeWatcherSub">Voice v8 + op 20</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Server/Channel Explorer + Live Watchers & Telemetry -->
+          <div class="stream-main-grid">
+            <!-- Left: Server & Voice Channel Explorer -->
+            <div class="neuo-card explorer-card">
+              <div class="panel-head">
+                <h3>Discord Server &amp; Voice Channel Explorer</h3>
+                <div class="exp-head-actions">
+                  <span class="sync-badge" id="explorerSyncBadge">AUTO · 15s</span>
+                  <button class="btn-neuo btn-sm" id="btnFetchGuilds">REFRESH SERVERS</button>
+                </div>
+              </div>
+              <div class="explorer-split">
+                <div class="guild-list-col">
+                  <input id="guildFilterInput" class="neuo-input input-sm" type="text"
+                    placeholder="Filter servers..." />
+                  <div class="scroll-list" id="guildListBox">
+                    <div class="empty-note">Click "REFRESH SERVERS" or enter channel ID below.</div>
+                  </div>
+                </div>
+                <div class="channel-list-col">
+                  <div class="col-label" id="selectedGuildHeader">VOICE CHANNELS</div>
+                  <div class="scroll-list" id="channelListBox">
+                    <div class="empty-note">Select a server to browse its voice &amp; stage channels.</div>
+                  </div>
+                </div>
+              </div>
+              <div class="manual-target-bar">
+                <div class="field">
+                  <label>TARGET GUILD ID</label>
+                  <input id="streamGuildInput" class="neuo-input input-sm mono" type="text" placeholder="Server ID" />
+                </div>
+                <div class="field">
+                  <label>TARGET VOICE CHANNEL ID (OR PASTE URL)</label>
+                  <input id="streamChannelInput" class="neuo-input input-sm mono" type="text"
+                    placeholder="Voice Channel ID" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Deep Live Watcher, SFU & Science Telemetry -->
+            <div class="stream-telemetry-col">
+              <div class="neuo-card tele-card">
+                <div class="panel-head">
+                  <h3>Live Counters &amp; Privacy Consent</h3>
+                  <button class="btn-neuo btn-xs hidden" id="btnGrantConsent">ENABLE CONSENT</button>
+                </div>
+                <div class="stat-4-grid">
+                  <div class="stat-tile">
+                    <span class="sk">COUNTED HOURS</span>
+                    <strong class="sv accent" id="stCountedTime">00:00:00</strong>
+                  </div>
+                  <div class="stat-tile">
+                    <span class="sk">WALL ELAPSED</span>
+                    <strong class="sv" id="stWallTime">00:00:00</strong>
+                  </div>
+                  <div class="stat-tile">
+                    <span class="sk">ACTIVE VIEWERS</span>
+                    <strong class="sv accent" id="stViewerCount">0</strong>
+                  </div>
+                  <div class="stat-tile">
+                    <span class="sk">SFU PIXEL DEMAND</span>
+                    <strong class="sv" id="stPixelDemand">0</strong>
+                  </div>
+                </div>
+                <div class="kv-grid">
+                  <div><span>Stream Key</span><code id="stStreamKey">—</code></div>
+                  <div><span>Region / RTC</span><code id="stRegion">—</code></div>
+                  <div><span>Voice MSID</span><code id="stVoiceMsid">—</code></div>
+                  <div><span>Stream MSID</span><code id="stStreamMsid">—</code></div>
+                  <div><span>DAVE MLS</span><code id="stDaveState">—</code></div>
+                  <div><span>Science Status</span><code id="stScienceStatus">—</code></div>
+                  <div><span>Consent (Personalization / Usage)</span><code id="stConsentState">Not checked</code></div>
+                  <div><span>@me/badges Baseline</span><code id="stBadgeBaseline">—</code></div>
+                </div>
+              </div>
+
+              <div class="neuo-card tele-card">
+                <div class="panel-head">
+                  <h3>Automated Alt Watcher Status</h3>
+                  <span class="pill-live" id="watcherStatePill">STANDBY</span>
+                </div>
+                <div class="kv-grid">
+                  <div><span>Alt Account</span><code id="wtAccount">Not launched</code></div>
+                  <div><span>Voice v8 + DAVE</span><code id="wtVoiceState">—</code></div>
+                  <div><span>Stream Rx v8 (OP 20)</span><code id="wtStreamState">—</code></div>
+                  <div><span>Strategy Rotation</span><code id="wtStrategy">#0</code></div>
+                </div>
+                <div class="viewer-chips-wrap">
+                  <span class="sk">OBSERVED VIEWER IDS IN CHANNEL / STREAM:</span>
+                  <div class="chips-row" id="stViewerIdsBox"><span class="empty-chip">None detected yet</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Full Streaming Tier Strip -->
+          <div class="neuo-card">
+            <div class="panel-head">
+              <h3>All Streaming Badge Milestones (`assets/streaming/`)</h3>
+              <span class="mono-meta">NEWCOMER (1H) &rarr; PHENOMENON (5,000H)</span>
+            </div>
+            <div class="full-tier-gallery" id="streamFullGallery"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: PROFILE & BADGES (profile.py) -->
+        <section class="view" id="view-profile">
+          <div class="page-head">
+            <div>
+              <h1>Profile &amp; Badges</h1>
+              <p class="subtitle">Live User &amp; Badge Progression Inspector powered by `profile.py` + `assets/` Badges
+              </p>
+            </div>
+            <div class="profile-lookup-bar">
+              <input id="profileUserIdInput" class="neuo-input mono" type="text"
+                placeholder="Enter Discord User ID (blank = self)..." />
+              <button class="btn-neuo" id="btnShowMyProfileTop">SHOW MY PROFILE</button>
+              <button class="btn-primary" id="btnInspectProfile">
+                <svg class="ic" viewBox="0 0 24 24">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+                <span>INSPECT PROFILE</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="neuo-card profile-empty" id="profileEmptyCard">
+            <img src="/assets/orb.svg" class="empty-orb" alt="" />
+            <h3>Inspect any Discord Profile &amp; Badge Progress</h3>
+            <p>Queries `/users/{id}/profile` and `/users/@me/badges` using desktop super-properties to reveal Account
+              Longevity, Nitro, Booster, Game Time, Game Variety, Streaming progress, Bio, and Connected Accounts.</p>
+            <button class="btn-primary" id="btnShowMyProfile">
+              <svg class="ic" viewBox="0 0 24 24">
+                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <span>Show My Profile</span>
+            </button>
+          </div>
+
+          <div class="profile-content hidden" id="profileResultWrap">
+            <div class="neuo-card profile-banner-card">
+              <div class="p-banner" id="pBannerEl"></div>
+              <div class="p-header-row">
+                <img id="pAvatarImg" class="p-avatar" src="/assets/username.png" alt="Avatar" />
+                <div class="p-ident">
+                  <div class="p-names">
+                    <h2 id="pGlobalName">—</h2>
+                    <span class="p-handle" id="pUsername">@user</span>
+                  </div>
+                  <div class="p-sub-meta">
+                    <code id="pUserId">ID: —</code>
+                    <span id="pLegacy" class="hidden"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="p-equipped-wrap">
+                <div class="col-label" id="pBadgesHeader">EQUIPPED PROFILE BADGES</div>
+                <div class="equipped-badges-grid" id="pEquippedGrid"></div>
+              </div>
+            </div>
+
+            <!-- 6 Progression Cards -->
+            <div class="prog-6-grid" id="pProgressCards"></div>
+
+            <div class="two-col-grid">
+              <div class="neuo-card">
+                <div class="panel-head">
+                  <h3>About Me / Bio</h3>
+                </div>
+                <pre class="bio-box" id="pBioBox">No bio set.</pre>
+              </div>
+              <div class="neuo-card">
+                <div class="panel-head">
+                  <h3>Connected Accounts</h3>
+                </div>
+                <div class="conn-list" id="pConnectedList"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: BADGE STUDIO -->
+        <section class="view bs-view" id="view-badges">
+          <!-- Badge Studio First-Load Page Blur & Animated Logo -->
+          <div class="bs-loading-overlay hidden" id="bsLoadingOverlay" aria-hidden="true">
+            <div class="bs-loader-card">
+              <div class="bs-loader-stage">
+                <div class="bs-loader-halo"></div>
+                <svg class="bs-loader-ring-outer" viewBox="0 0 160 160">
+                  <circle cx="80" cy="80" r="72" fill="none" stroke="rgba(52, 211, 153, 0.28)" stroke-width="1.5"
+                    stroke-dasharray="18 10 6 10" stroke-linecap="round" />
+                </svg>
+                <svg class="bs-loader-ring-inner" viewBox="0 0 160 160">
+                  <circle cx="80" cy="80" r="58" fill="none" stroke="rgba(110, 231, 183, 0.45)" stroke-width="1.75"
+                    stroke-dasharray="48 24 12 24" stroke-linecap="round" />
+                </svg>
+                <svg class="bs-loader-emblem" viewBox="0 0 100 100">
+                  <defs>
+                    <linearGradient id="bsLoadHexStroke" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#a7f3d0" />
+                      <stop offset="50%" stop-color="#34d399" />
+                      <stop offset="100%" stop-color="#059669" />
+                    </linearGradient>
+                    <linearGradient id="bsLoadHexFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#113826" stop-opacity="0.96" />
+                      <stop offset="100%" stop-color="#071911" stop-opacity="0.98" />
+                    </linearGradient>
+                  </defs>
+                  <polygon points="50,6 88,28 88,72 50,94 12,72 12,28" fill="url(#bsLoadHexFill)"
+                    stroke="url(#bsLoadHexStroke)" stroke-width="2.5" />
+                  <polygon points="50,13 82,31.5 82,68.5 50,87 18,68.5 18,31.5" fill="rgba(52,211,153,0.08)"
+                    stroke="rgba(110,231,183,0.28)" stroke-width="1" />
+                  <path d="M29 44c6.5-2.5 14-1.5 21 3 7-4.5 14.5-5.5 21-3v23c-6.5-2-14-1-21 3-7-4-14.5-5-21-3V44Z"
+                    fill="rgba(16,185,129,0.22)" stroke="#6ee7b7" stroke-width="2" stroke-linejoin="round" />
+                  <line x1="50" y1="47" x2="50" y2="70" stroke="#a7f3d0" stroke-width="1.8" stroke-linecap="round" />
+                  <polygon
+                    points="50,24 52.8,30.2 59.5,31 54.5,35.6 55.9,42.2 50,38.8 44.1,42.2 45.5,35.6 40.5,31 47.2,30.2"
+                    fill="#6ee7b7" stroke="#d1fae5" stroke-width="1" stroke-linejoin="round" />
+                </svg>
+              </div>
+              <div class="bs-loader-title">BADGE STUDIO</div>
+              <div class="bs-loader-sub">Loading Badge Library &amp; Syncing Live Tiers...</div>
+              <div class="bs-loader-bar-track">
+                <div class="bs-loader-bar-fill" id="bsLoaderBarFill"></div>
+              </div>
+            </div>
+          </div>
+          <div class="bs-hero-head">
+            <div class="bs-hero-glow"></div>
+            <div class="bs-hero-title-wrap">
+              <h1>Badge Studio</h1>
+              <p class="subtitle">Complete Discord Badge Library, Tier Roadmaps, Rarity Index, Claim Guides &amp; Live
+                Account Sync.</p>
+            </div>
+            <div class="bs-hero-right">
+              <div class="bs-hero-links">
+                <a class="bs-ghost-link" href="#" data-ext="https://github.com/mezotv/discord-badges">GitHub DB</a>
+                <a class="bs-ghost-link" href="#"
+                  data-ext="https://support.discord.com/hc/en-us/articles/44369363856663-Discord-Profile-Badges-What-Each-Badge-Means">Discord
+                  Guide</a>
+              </div>
+              <div class="bs-hero-emblem" aria-hidden="true">
+                <svg viewBox="0 0 80 80" class="bs-hex-svg">
+                  <defs>
+                    <linearGradient id="bsHexGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#86efac" stop-opacity="0.95" />
+                      <stop offset="50%" stop-color="#22c55e" stop-opacity="0.55" />
+                      <stop offset="100%" stop-color="#065f46" stop-opacity="0.7" />
+                    </linearGradient>
+                  </defs>
+                  <polygon points="40,5 70,22 70,58 40,75 10,58 10,22" fill="rgba(16,42,26,0.72)"
+                    stroke="url(#bsHexGrad)" stroke-width="2.5" />
+                  <polygon points="40,12 64,25.5 64,54.5 40,68 16,54.5 16,25.5" fill="rgba(74,222,128,0.12)"
+                    stroke="rgba(134,239,172,0.35)" stroke-width="1" />
+                  <path
+                    d="M48.5 31.5a16.5 16.5 0 0 0-4.1-1.3l-.2.4c-1.5-.3-3-.3-4.4 0l-.2-.4a16.5 16.5 0 0 0-4.1 1.3c-2.6 3.9-3.3 7.7-3 11.4a16.7 16.7 0 0 0 5 2.5l1.1-1.7a10.6 10.6 0 0 1-1.7-.8l.4-.3c3.3 1.5 6.9 1.5 10.2 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.7a16.7 16.7 0 0 0 5-2.5c.4-4.3-.7-8.1-3.2-11.4ZM36.8 41.2c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm6.4 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"
+                    fill="#d1fae5" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="bs-sync-banner" id="bsSyncBanner">
+            <div class="bs-sync-left">
+              <div class="bs-avatar-ring">
+                <img id="bsSyncAvatar" class="bs-sync-avatar hidden" src="/assets/username.png" alt="Profile" />
+                <span class="bs-avatar-dot hidden" id="bsAvatarDot"></span>
+              </div>
+              <div>
+                <div class="bs-sync-kicker" id="bsSyncKicker">ACCOUNT SYNC STATUS</div>
+                <h3 id="bsSyncHeadline">Checking synced Discord token...</h3>
+                <p class="bs-sync-sub" id="bsSyncSub">Sync a valid token in Configuration to track availed badges and
+                  unlocked tiers live.</p>
+                <button class="btn-neuo hidden" id="btnBsGoSettings" style="margin-top:8px;">GO TO
+                  CONFIGURATION</button>
+              </div>
+            </div>
+            <div class="bs-pedestals" id="bsSyncMetrics">
+              <div class="bs-pedestal">
+                <div class="bs-ped-icon">
+                  <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6" />
+                    <polygon
+                      points="12 6.8 13.6 10.1 17.2 10.6 14.6 13.1 15.2 16.7 12 15 8.8 16.7 9.4 13.1 6.8 10.6 10.4 10.1"
+                      fill="currentColor" />
+                  </svg>
+                </div>
+                <div class="bs-ped-val" id="bsStatAvailed">0 / 0</div>
+                <div class="bs-ped-lbl">Badges Availed</div>
+              </div>
+              <div class="bs-pedestal">
+                <div class="bs-ped-icon">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M12 3 3 8l9 5 9-5-9-5Z" fill="currentColor" fill-opacity="0.9" />
+                    <path d="m3 12 9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.8"
+                      stroke-linecap="round" />
+                    <path d="m3 16 9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.8"
+                      stroke-linecap="round" />
+                  </svg>
+                </div>
+                <div class="bs-ped-val" id="bsStatTiers">0 / 0</div>
+                <div class="bs-ped-lbl">Tiers Unlocked</div>
+              </div>
+              <div class="bs-pedestal">
+                <div class="bs-ped-icon">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M3 18h18v2H3v-2Zm1.5-2L3 7l5.5 4L12 5l3.5 6L21 7l-1.5 9h-15Z" fill="currentColor" />
+                  </svg>
+                </div>
+                <div class="bs-ped-val" id="bsStatClaimable">0 / 0</div>
+                <div class="bs-ped-lbl">Claimable Unlocked</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bs-toolbar-row">
+            <div class="bs-search-wrap">
+              <svg class="ic" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input id="bsSearchInput" type="text"
+                placeholder="Search badges, tiers (Eternal, Universalist, Legend...), rarity, or claim steps..."
+                autocomplete="off" />
+            </div>
+            <div class="bs-toolbar-right">
+              <div class="bs-select-group">
+                <span class="bs-select-lbl">Category</span>
+                <select id="bsCatSelect" class="bs-glass-select">
+                  <option value="all">All Categories</option>
+                  <option value="progression">Progression &amp; Tiers</option>
+                  <option value="general">General &amp; Quests</option>
+                  <option value="staff">Staff &amp; QA</option>
+                  <option value="legacy">Legacy &amp; Events</option>
+                  <option value="bot_app">App &amp; Bot</option>
+                  <option value="reference">Server, Flairs &amp; Fame</option>
+                </select>
+              </div>
+              <div class="bs-view-toggle" role="group" aria-label="Layout Mode">
+                <button class="bs-vt-btn active" id="btnBsViewList" title="List View">
+                  <svg class="ic" viewBox="0 0 24 24">
+                    <line x1="8" y1="6" x2="21" y2="6" />
+                    <line x1="8" y1="12" x2="21" y2="12" />
+                    <line x1="8" y1="18" x2="21" y2="18" />
+                    <circle cx="4" cy="6" r="1.3" />
+                    <circle cx="4" cy="12" r="1.3" />
+                    <circle cx="4" cy="18" r="1.3" />
+                  </svg>
+                </button>
+                <button class="bs-vt-btn" id="btnBsViewGrid" title="Grid View">
+                  <svg class="ic" viewBox="0 0 24 24">
+                    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bs-studio-shell">
+            <aside class="bs-rail">
+              <div class="bs-rail-cats" id="bsCatPills">
+                <button class="bs-rail-item active" data-bcat="all">
+                  <span class="bs-rail-ic"><svg class="ic" viewBox="0 0 24 24">
+                      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                    </svg></span>
+                  <span class="bs-rail-name">All Badges</span>
+                  <span class="bs-rail-cnt" data-cnt="all">0</span>
+                </button>
+                <button class="bs-rail-item" data-bcat="progression">
+                  <span class="bs-rail-ic"><svg class="ic" viewBox="0 0 24 24">
+                      <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+                      <polyline points="16 7 22 7 22 13" />
+                    </svg></span>
+                  <span class="bs-rail-name">Progression &amp; Tiers</span>
+                  <span class="bs-rail-cnt" data-cnt="progression">0</span>
+                </button>
+                <button class="bs-rail-item" data-bcat="general">
+                  <span class="bs-rail-ic"><svg class="ic" viewBox="0 0 24 24">
+                      <polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.5 5.8 21 7 14 2 9.3 9 8.5 12 2" />
+                    </svg></span>
+                  <span class="bs-rail-name">General &amp; Quests</span>
+                  <span class="bs-rail-cnt" data-cnt="general">0</span>
+                </button>
+                <button class="bs-rail-item" data-bcat="staff">
+                  <span class="bs-rail-ic"><svg class="ic" viewBox="0 0 24 24">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    </svg></span>
+                  <span class="bs-rail-name">Staff &amp; QA</span>
+                  <span class="bs-rail-cnt" data-cnt="staff">0</span>
+                </button>
+                <button class="bs-rail-item" data-bcat="legacy">
+                  <span class="bs-rail-ic"><svg class="ic" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="9" />
+                      <polyline points="12 7 12 12 15 15" />
+                    </svg></span>
+                  <span class="bs-rail-name">Legacy &amp; Events</span>
+                  <span class="bs-rail-cnt" data-cnt="legacy">0</span>
+                </button>
+                <button class="bs-rail-item" data-bcat="bot_app">
+                  <span class="bs-rail-ic"><svg class="ic" viewBox="0 0 24 24">
+                      <rect x="4" y="7" width="16" height="12" rx="3" />
+                      <path d="M12 3v4" />
+                      <circle cx="9" cy="13" r="1" />
+                      <circle cx="15" cy="13" r="1" />
+                    </svg></span>
+                  <span class="bs-rail-name">App &amp; Bot</span>
+                  <span class="bs-rail-cnt" data-cnt="bot_app">0</span>
+                </button>
+                <button class="bs-rail-item" data-bcat="reference">
+                  <span class="bs-rail-ic"><svg class="ic" viewBox="0 0 24 24">
+                      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                      <line x1="4" y1="22" x2="4" y2="15" />
+                    </svg></span>
+                  <span class="bs-rail-name">Server, Flairs &amp; Fame</span>
+                  <span class="bs-rail-cnt" data-cnt="reference">0</span>
+                </button>
+              </div>
+
+              <div class="bs-rail-sep"></div>
+              <div class="bs-rail-subhead">Status Filters</div>
+              <div class="bs-status-checks" id="bsStatusPills">
+                <button class="bs-chk-row active" data-bstatus="all"><span class="bs-chk-box"></span><span>All
+                    Status</span></button>
+                <button class="bs-chk-row" data-bstatus="claimable"><span class="bs-chk-box"></span><span>Still
+                    Claimable</span></button>
+                <button class="bs-chk-row" data-bstatus="app_automated"><span class="bs-chk-box"></span><span>App
+                    Automated</span></button>
+                <button class="bs-chk-row" data-bstatus="unlocked"><span
+                    class="bs-chk-box"></span><span>Availed</span></button>
+                <button class="bs-chk-row" data-bstatus="locked"><span
+                    class="bs-chk-box"></span><span>Locked</span></button>
+                <button class="bs-chk-row" data-bstatus="legacy"><span
+                    class="bs-chk-box"></span><span>Legacy</span></button>
+              </div>
+
+              <div class="bs-live-sync-card">
+                <div class="bs-live-sync-left">
+                  <div class="bs-sync-bolt">
+                    <svg class="ic" viewBox="0 0 24 24">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                    </svg>
+                  </div>
+                  <div>
+                    <div class="bs-ls-title">Live Sync</div>
+                    <div class="bs-ls-sub"><span class="bs-ls-dot" id="bsLsDot"></span><span id="bsLsText">Ready</span>
+                    </div>
+                  </div>
+                </div>
+                <button class="icon-btn-sm" id="btnBadgeStudioSync" title="Refresh Live Token Sync">
+                  <svg class="ic" viewBox="0 0 24 24">
+                    <polyline points="23 4 23 10 17 10" />
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                  </svg>
+                </button>
+              </div>
+            </aside>
+
+            <div class="bs-main-area">
+              <div class="bs-workspace" id="bsMainWorkspace">
+                <div class="bs-catalog-col bs-glass-panel">
+                  <div class="bs-list-head">
+                    <span class="bs-found-label" id="bsFoundCount">0 Badges Found</span>
+                    <div class="bs-sort-wrap">
+                      <span>Sort:</span>
+                      <select id="bsSortSelect" class="bs-sort-select">
+                        <option value="recommended">Recommended</option>
+                        <option value="unlocked_first">Availed First</option>
+                        <option value="tiers_desc">Most Tiers</option>
+                        <option value="name_asc">Name (A-Z)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="bs-card-grid list-mode" id="bsCardGrid"></div>
+                </div>
+
+                <aside class="bs-glass-panel bs-detail-panel" id="bsDetailPanel">
+                  <div class="empty-note">Select any badge on the left to inspect tiers, rarity %, and claim steps.
+                  </div>
+                </aside>
+              </div>
+
+              <div class="bs-ref-wrap hidden" id="bsRefWorkspace"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: HYPESQUAD -->
+        <section class="view" id="view-hypesquad">
+          <div class="page-head">
+            <div>
+              <h1>HypeSquad Houses</h1>
+              <p class="subtitle">Join or switch your HypeSquad Online House badge in one click, no quiz required</p>
+            </div>
+            <div class="head-actions">
+              <button class="btn-neuo" id="btnHsRefresh" type="button">
+                <svg class="ic" viewBox="0 0 24 24">
+                  <polyline points="23 4 23 10 17 10" />
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                </svg>
+                <span>REFRESH STATUS</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="neuo-card hs-status-banner" id="hsStatusBanner">
+            <div class="hs-banner-left">
+              <div class="hs-banner-avatar-wrap">
+                <img class="bs-sync-avatar hidden" id="hsSyncAvatar" src="" alt="" />
+                <div class="hs-banner-fallback-ic" id="hsFallbackIcon">
+                  <svg class="ic" viewBox="0 0 24 24">
+                    <polygon points="12 2 19 6.5 19 15.5 12 22 5 15.5 5 6.5 12 2" />
+                    <polyline points="8.5 10.5 12 14 15.5 10.5" />
+                  </svg>
+                </div>
+              </div>
+              <div>
+                <div class="bs-sync-kicker" id="hsBannerKicker">CHECKING ACCOUNT</div>
+                <div class="hs-banner-title" id="hsBannerTitle">Syncing your HypeSquad House membership...</div>
+                <div class="hs-banner-sub" id="hsBannerSub">You can belong to one HypeSquad House at a time. Joining
+                  another switches it immediately.</div>
+              </div>
+            </div>
+            <div class="hs-banner-actions">
+              <button class="btn-neuo hidden" id="btnHsGoSettings" type="button">OPEN CONFIGURATION</button>
+              <button class="btn-danger hidden" id="btnHsLeaveHouse" type="button">LEAVE HOUSE</button>
+            </div>
+          </div>
+
+          <div class="hs-houses-grid" id="hsHousesGrid"></div>
+        </section>
+
+        <!-- VIEW 6: LIVE CONSOLE -->
+        <section class="view" id="view-console">
+          <div class="page-head">
+            <div>
+              <h1>Live Telemetry Console</h1>
+              <p class="subtitle">Unified Realtime Stream from Games, Voice v8, DAVE MLS, Alt Watcher, Science &amp;
+                Profile</p>
+            </div>
+            <div class="head-actions">
+              <button class="btn-neuo" id="btnConCopy">COPY ALL</button>
+              <button class="btn-neuo" id="btnConExport">EXPORT .LOG</button>
+              <button class="btn-danger" id="btnConClear">CLEAR CONSOLE</button>
+            </div>
+          </div>
+
+          <div class="neuo-card console-full-card">
+            <div class="console-toolbar">
+              <div class="filter-pills" id="consoleCatPills">
+                <button class="pill-btn active" data-cat="all">All</button>
+                <button class="pill-btn" data-cat="games">Games</button>
+                <button class="pill-btn" data-cat="stream">Stream / Voice</button>
+                <button class="pill-btn" data-cat="watcher">Alt Watcher</button>
+                <button class="pill-btn" data-cat="science">Science &amp; Badges</button>
+                <button class="pill-btn" data-cat="profile">Profile</button>
+                <button class="pill-btn" data-cat="settings">Settings</button>
+              </div>
+              <input id="consoleSearchInput" class="neuo-input input-sm" type="text"
+                placeholder="Filter log output..." />
+            </div>
+            <div class="terminal-box terminal-full" id="fullConsoleBox"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: CONFIGURATION / SETTINGS -->
+        <section class="view" id="view-settings">
+          <div class="page-head">
+            <div>
+              <h1>Configuration</h1>
+              <p class="subtitle">Credentials, Token Visibility Controls, Preferences &amp; Complete Session Reset</p>
+            </div>
+          </div>
+
+          <!-- Preferences Switches -->
+          <div class="neuo-card config-section">
+            <div class="panel-head">
+              <h3>SECURITY &amp; RUNTIME PREFERENCES</h3>
+            </div>
+            <div class="toggles-strip">
+              <div class="pref-toggle-item">
+                <label class="toggle-row">
+                  <input type="checkbox" id="prefMaskTokens" checked />
+                  <span class="neuo-switch"></span>
+                  <span>Mask Tokens in Console</span>
+                </label>
+                <span class="var-tip-wrap">
+                  <button type="button" class="var-tip-btn" aria-label="About Mask Tokens">?</button>
+                  <div class="var-tip-pop">
+                    <div class="tip-title">Mask Tokens in Console</div>
+                    <p class="tip-what">Redacts your Discord token, alt token, analytics token, and cookies whenever
+                      logs render or get copied.</p>
+                    <div class="tip-step-head">How to use:</div>
+                    <ol class="tip-steps">
+                      <li>Keep this toggle <b>ON</b> at all times before sharing screenshots or logs.</li>
+                      <li>Toggle off only for local single-user debugging if needed.</li>
+                    </ol>
+                  </div>
+                </span>
+              </div>
+              <div class="pref-toggle-item">
+                <label class="toggle-row">
+                  <input type="checkbox" id="prefAutoCookies" checked />
+                  <span class="neuo-switch"></span>
+                  <span>Auto-Fetch Base Cookies</span>
+                </label>
+                <span class="var-tip-wrap">
+                  <button type="button" class="var-tip-btn" aria-label="About Auto-Fetch Base Cookies">?</button>
+                  <div class="var-tip-pop">
+                    <div class="tip-title">Auto-Fetch Base Cookies</div>
+                    <p class="tip-what">Automatically retrieves Discord session cookies from
+                      <code>discord.com/app</code> if missing while preserving any saved <code>cf_clearance</code>.
+                    </p>
+                    <div class="tip-step-head">How to use:</div>
+                    <ol class="tip-steps">
+                      <li>Leave <b>ON</b> so Streams &amp; Science always stay stocked with base cookies.</li>
+                      <li>Click <b>Auto-Fetch Base</b> below if you want an immediate manual refresh.</li>
+                    </ol>
+                  </div>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Discord Account Privacy Settings (`/users/@me/consent`) -->
+          <div class="neuo-card config-section">
+            <div class="panel-head">
+              <h3>DISCORD SETTINGS (DATA &amp; PRIVACY)</h3>
+              <div class="btn-row" style="gap:8px;margin:0;">
+                <span class="t-pill" id="dcConsentStatusBadge">CHECKING...</span>
+                <button class="btn-neuo" id="btnRefreshDcConsent" type="button"
+                  style="padding:5px 10px;font-size:11px;">REFRESH</button>
+              </div>
+            </div>
+            <p class="helper-txt" style="margin-bottom:12px;">Live account toggles from Discord User Settings &rarr;
+              Data &amp; Privacy (<code>/users/@me/consent</code>). Both must be <b>ON</b> for Game Time, Game Variety
+              &amp; Streaming telemetry to register.</p>
+            <div class="pref-toggle-row">
+              <div class="pref-toggle-item">
+                <label class="toggle-row">
+                  <input type="checkbox" id="dcConsentUsageStats" disabled />
+                  <span class="neuo-switch"></span>
+                  <span>Use data to improve Discord</span>
+                </label>
+                <span class="var-tip-wrap">
+                  <button type="button" class="var-tip-btn" aria-label="About Use data to improve Discord">?</button>
+                  <div class="var-tip-pop">
+                    <div class="tip-title">Use data to improve Discord</div>
+                    <p class="tip-what">Controls Discord's <code>usage_statistics</code> consent flag on your account.
+                    </p>
+                    <div class="tip-step-head">Requirement:</div>
+                    <ol class="tip-steps">
+                      <li>Must be <b>ON</b> so Discord accepts `/api/v9/science` game &amp; stream telemetry.</li>
+                    </ol>
+                  </div>
+                </span>
+              </div>
+              <div class="pref-toggle-item">
+                <label class="toggle-row">
+                  <input type="checkbox" id="dcConsentPersonalization" disabled />
+                  <span class="neuo-switch"></span>
+                  <span>Use data to personalize my Discord experience</span>
+                </label>
+                <span class="var-tip-wrap">
+                  <button type="button" class="var-tip-btn" aria-label="About Personalize Discord experience">?</button>
+                  <div class="var-tip-pop">
+                    <div class="tip-title">Use data to personalize my Discord experience</div>
+                    <p class="tip-what">Controls Discord's <code>personalization</code> consent flag on your account.
+                    </p>
+                    <div class="tip-step-head">Requirement:</div>
+                    <ol class="tip-steps">
+                      <li>Must be <b>ON</b> so Discord tracks games played and streaming activity for badges.</li>
+                    </ol>
+                  </div>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Direct Discord Email / Password / 2FA Login -->
+          <div class="neuo-card config-section">
+            <div class="panel-head">
+              <h3>SIGN IN WITH DISCORD (DEDICATED SESSION)</h3>
+              <span class="t-pill" id="dcLoginStatusBadge">EMAIL + PASSWORD + 2FA</span>
+            </div>
+            <p class="helper-txt" style="margin-bottom:12px;">Creates a separate session token directly via <code>/api/v9/auth/login</code> instead of reusing your browser token. Supports visible browser hCaptcha and authenticator-app 2FA. Your password is never stored.</p>
+            <div class="dc-login-grid">
+              <div class="field">
+                <label>SAVE TOKEN AS</label>
+                <select id="dcLoginField" class="neuo-input">
+                  <option value="token">Main Discord Token</option>
+                  <option value="viewer_token">Alt Viewer Token</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>EMAIL OR PHONE</label>
+                <input id="dcLoginEmail" class="neuo-input" type="email" placeholder="you@example.com" autocomplete="username" />
+              </div>
+              <div class="field">
+                <label>PASSWORD</label>
+                <input id="dcLoginPassword" class="neuo-input" type="password" placeholder="Enter password" autocomplete="current-password" />
+              </div>
+              <button class="btn-primary dc-login-btn" id="btnDcLoginSubmit" type="button">
+                <span>SIGN IN</span>
+              </button>
+            </div>
+            <div id="dcLoginCaptchaRow" class="dc-captcha-row hidden">
+              <span class="helper-txt" style="margin:0;color:#fcd34d;" id="dcLoginCaptchaText">Discord requested captcha verification. Open the captcha window to complete it.</span>
+              <button class="btn-neuo" id="btnDcOpenCaptcha" type="button" style="white-space:nowrap;">OPEN CAPTCHA WINDOW</button>
+            </div>
+            <div id="dcLoginMfaRow" class="dc-mfa-row hidden">
+              <div class="field" style="max-width:220px;">
+                <label>6-DIGIT 2FA CODE</label>
+                <input id="dcLoginMfaCode" class="neuo-input mono" type="text" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code" />
+              </div>
+              <button class="btn-primary dc-login-btn" id="btnDcMfaSubmit" type="button">VERIFY 2FA</button>
+              <button class="btn-neuo dc-login-btn" id="btnDcMfaCancel" type="button">CANCEL</button>
+            </div>
+          </div>
+
+          <!-- Credentials Form (`session.json`) -->
+          <div class="neuo-card config-section">
+            <div class="panel-head">
+              <h3>SESSION CREDENTIALS (`session.json`)</h3>
+              <span class="mono-meta">PER-FIELD SAVE &amp; RESET WITH VIEW / HIDE</span>
+            </div>
+            <div class="cred-stack" id="sessionCredStack"></div>
+          </div>
+
+          <!-- Danger Zone -->
+          <div class="neuo-card config-section danger-card">
+            <div class="danger-row">
+              <div>
+                <h3>Reset All &amp; Clean Wipe `session.json`</h3>
+                <p class="helper-txt">Stops any running Games or Stream tasks and empties every credential, token,
+                  cookie, fingerprint, used games list, and claimed counter inside `session.json`.</p>
+              </div>
+              <button class="btn-danger" id="btnResetAllTrigger">
+                <svg class="ic" viewBox="0 0 24 24">
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                </svg>
+                <span>RESET ALL VALUES</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 7: SUPPORT & HOSTING -->
+        <section class="view" id="view-support">
+          <div class="page-head">
+            <div>
+              <h1>Support &amp; Hosting</h1>
+              <p class="subtitle">Get help, open tickets, and manage 24/7 cloud hosting for Badge Studio.</p>
+            </div>
+            <div class="head-actions">
+              <a class="btn-neuo" href="https://github.com/sonuworks/discord-badge-maximizer" target="_blank"
+                rel="noopener noreferrer" data-ext="https://github.com/sonuworks/discord-badge-maximizer">
+                <svg class="ic" viewBox="0 0 24 24">
+                  <path fill="currentColor" stroke="none"
+                    d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11.05 11.05 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.77.12 3.06.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+                </svg>
+                <span>GitHub Original Repo</span>
+              </a>
+              <a class="sup-btn-primary" href="https://discord.gg/JaBugGHQ4m" target="_blank" rel="noopener noreferrer"
+                data-ext="https://discord.gg/JaBugGHQ4m">
+                <svg class="ic" viewBox="0 0 24 24">
+                  <path fill="currentColor" stroke="none"
+                    d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028ZM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418Z" />
+                </svg>
+                <span>Join Support Server</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Minimal 3-Column Feature Strip -->
+          <div class="neuo-card sup-feature-strip">
+            <div class="sup-feature-item">
+              <div class="sup-feature-ic">
+                <svg class="ic" viewBox="0 0 24 24">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                  <polyline points="2 12 12 17 22 12" />
+                  <polyline points="2 17 12 22 22 17" />
+                </svg>
+              </div>
+              <div>
+                <strong>24/7 Cloud Hosting</strong>
+                <p>Always-on instances with high availability.</p>
+              </div>
+            </div>
+            <div class="sup-feature-item">
+              <div class="sup-feature-ic">
+                <svg class="ic" viewBox="0 0 24 24">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                </svg>
+              </div>
+              <div>
+                <strong>Custom Plans</strong>
+                <p>Flexible setups for streaming and game time.</p>
+              </div>
+            </div>
+            <div class="sup-feature-item">
+              <div class="sup-feature-ic">
+                <svg class="ic" viewBox="0 0 24 24">
+                  <rect x="2" y="3" width="20" height="14" rx="2" />
+                  <line x1="8" y1="21" x2="16" y2="21" />
+                  <line x1="12" y1="17" x2="12" y2="21" />
+                </svg>
+              </div>
+              <div>
+                <strong>Web Control Panel</strong>
+                <p>Manage, monitor, and track badge progress.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Minimal Two-Column Rules & Links -->
+          <div class="sup-main-grid">
+            <div class="neuo-card sup-panel">
+              <h3 class="sup-panel-title">Ticket Guide &amp; Support Rules</h3>
+              <div class="sup-rules-list">
+                <div class="sup-rule-row">
+                  <span class="sup-rule-num">01</span>
+                  <div>
+                    <strong>Open a Ticket</strong>
+                    <p>Use the support server to create a ticket for help, bug reports, or hosting setup.</p>
+                  </div>
+                </div>
+                <div class="sup-rule-row">
+                  <span class="sup-rule-num">02</span>
+                  <div>
+                    <strong>Provide Proper Context</strong>
+                    <p>Mention the app tab (Games Studio / Streaming Studio) and include relevant logs or details.</p>
+                  </div>
+                </div>
+                <div class="sup-rule-row">
+                  <span class="sup-rule-num">03</span>
+                  <div>
+                    <strong>Keep Information Private</strong>
+                    <p>Never share tokens, passwords, or other sensitive information in public chat.</p>
+                  </div>
+                </div>
+                <div class="sup-rule-row">
+                  <span class="sup-rule-num">04</span>
+                  <div>
+                    <strong>Follow Ticket Etiquette</strong>
+                    <p>Keep one ticket per issue, avoid mass-pinging staff, and verify consent before reporting hours.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="neuo-card sup-panel">
+              <h3 class="sup-panel-title">Official Links</h3>
+              <div class="sup-links-list">
+                <a class="sup-link-tile" href="https://discord.gg/JaBugGHQ4m" target="_blank" rel="noopener noreferrer"
+                  data-ext="https://discord.gg/JaBugGHQ4m">
+                  <div class="sup-link-left">
+                    <svg class="sup-brand-ic" viewBox="0 0 24 24">
+                      <path fill="currentColor"
+                        d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028ZM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418Z" />
+                    </svg>
+                    <div>
+                      <strong>Discord Support Server</strong>
+                      <span>Get help, updates, and hosting support.</span>
+                    </div>
+                  </div>
+                  <svg class="ic sup-ext-ic" viewBox="0 0 24 24">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                    <polyline points="15 3 21 3 21 9" />
+                    <line x1="10" y1="14" x2="21" y2="3" />
+                  </svg>
+                </a>
+                <a class="sup-link-tile" href="https://github.com/sonuworks/discord-badge-maximizer" target="_blank"
+                  rel="noopener noreferrer" data-ext="https://github.com/sonuworks/discord-badge-maximizer">
+                  <div class="sup-link-left">
+                    <svg class="sup-brand-ic" viewBox="0 0 24 24">
+                      <path fill="currentColor"
+                        d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11.05 11.05 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.77.12 3.06.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+                    </svg>
+                    <div>
+                      <strong>Original GitHub Repository</strong>
+                      <span class="mono">sonuworks/discord-badge-maximizer</span>
+                    </div>
+                  </div>
+                  <svg class="ic sup-ext-ic" viewBox="0 0 24 24">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                    <polyline points="15 3 21 3 21 9" />
+                    <line x1="10" y1="14" x2="21" y2="3" />
+                  </svg>
+                </a>
+                <div class="sup-license-note">
+                  <svg class="ic" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9" />
+                    <line x1="12" y1="10" x2="12" y2="16" />
+                    <line x1="12" y1="7" x2="12.01" y2="7" />
+                  </svg>
+                  <span>Open source · MIT License</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Confirmation Modal for Wipe / Reset All -->
+  <div class="modal-backdrop hidden" id="confirmModalBackdrop">
+    <div class="neuo-card modal-box">
+      <div class="modal-head">
+        <div class="modal-warn-icon">
+          <svg class="ic" viewBox="0 0 24 24">
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+        </div>
+        <h3>Confirm Full `session.json` Wipe</h3>
+      </div>
+      <p class="helper-txt">This will immediately stop active pipelines and erase all tokens, cookies, fingerprints,
+        used game IDs, and stream/game counters in <code>session.json</code>. Type <strong>RESET</strong> below to
+        confirm.</p>
+      <input id="confirmResetInput" class="neuo-input mono" type="text" placeholder="Type RESET to confirm"
+        autocomplete="off" />
+      <div class="modal-actions">
+        <button class="btn-neuo" id="btnConfirmCancel">CANCEL</button>
+        <button class="btn-danger" id="btnConfirmWipe" disabled>WIPE SESSION.JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="/app/app.js"></script>
+</body>
+
+</html>

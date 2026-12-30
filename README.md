@@ -19,6 +19,12 @@
 </p>
 
 <p align="center">
+  <a href="https://youtu.be/d7OfBuXf0HQ">
+    <img src="assets/youtube_thumbnail.png" alt="Watch Discord Badge Studio Walkthrough on YouTube" width="480" />
+  </a>
+</p>
+
+<p align="center">
   Track, explore, and level up your <b>Game Time</b>, <b>Game Variety</b>, and <b>Streaming</b> badges through either the full <b>Desktop App</b> or standalone <b>Terminal Scripts</b> powered by Discord's telemetry endpoint (<code>/api/v9/science</code>) and Voice Gateway v8 + DAVE E2EE protocol.
 </p>
 

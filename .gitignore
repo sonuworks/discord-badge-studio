@@ -1,0 +1,32 @@
+# Credentials & local session state (NEVER commit)
+.env
+.env.*
+session.json
+stream_state.json
+gametime_progress.json
+gui_prefs.json
+*.lock
+gametime_run.cmd
+backend/gametime_run.cmd
+
+# Embedded Desktop App browser profile
+.studio_browser_profile/
+
+# Logs
+*.log
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+env/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

@@ -20,7 +20,9 @@ from backend.engines import (
     CredentialsStore,
     GamesController,
     HypeSquadController,
+    OrbVoidController,
     ProfileController,
+    QuestsController,
     StreamController,
 )
 from backend.error_handler import ERROR_HANDLER, is_benign_disconnect
@@ -51,10 +53,14 @@ class AppContext:
         self.profile = ProfileController(self.bus, self.creds)
         self.badge_studio = BadgeStudioController(self.bus, self.creds)
         self.hypesquad = HypeSquadController(self.bus, self.creds, self.badge_studio)
+        self.orb_void = OrbVoidController(self.bus, self.creds, self.badge_studio)
+        self.quests = QuestsController(self.bus, self.creds, self.games, self.orb_void)
         self.creds.add_on_change(
             lambda tc, _cc: (
                 self.stream.invalidate_caches(clear_guilds=tc),
                 self.badge_studio.invalidate_cache() if tc else None,
+                self.orb_void.invalidate_cache(clear_history=tc) if tc else None,
+                self.quests.invalidate_cache() if tc else None,
             )
         )
         self.started_at = time.time()
@@ -250,6 +256,21 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path == "/api/hypesquad/status":
             force = (qs.get("force") or ["0"])[0] == "1"
             self._send_json(self.ctx.hypesquad.get_status(force=force))
+            return
+        if path == "/api/orb-void/status":
+            force = (qs.get("force") or ["0"])[0] == "1"
+            scope = (qs.get("scope") or ["all"])[0].strip().lower()
+            if scope not in ("all", "balance", "badge"):
+                scope = "all"
+            self._send_json(self.ctx.orb_void.get_status(force=force, scope=scope))
+            return
+        if path == "/api/quests":
+            force = (qs.get("force") or ["0"])[0] == "1"
+            self._send_json(self.ctx.quests.get_quests(force=force))
+            return
+        if path == "/api/auth/accounts":
+            force = (qs.get("force") or ["0"])[0] == "1"
+            self._send_json(self.ctx.creds.get_auth_accounts(force=force))
             return
         if path == "/api/settings":
             sess = self.ctx.creds.read_session()
@@ -493,11 +514,72 @@ class StudioHandler(BaseHTTPRequestHandler):
         if path == "/api/hypesquad/leave":
             self._send_json(self.ctx.hypesquad.leave_house())
             return
+        if path == "/api/orb-void/throw":
+            self._send_json(
+                self.ctx.orb_void.throw_orbs(
+                    quantity=body.get("quantity") or 0,
+                    confirm=(body.get("confirm") is True),
+                )
+            )
+            return
+        if path == "/api/quests/enroll":
+            self._send_json(
+                self.ctx.quests.enroll_quest(
+                    quest_id=str(body.get("quest_id") or ""),
+                    captcha_key=str(body.get("captcha_key") or ""),
+                    captcha_rqtoken=str(body.get("captcha_rqtoken") or ""),
+                )
+            )
+            return
+        if path == "/api/quests/start":
+            self._send_json(
+                self.ctx.quests.start_quest(
+                    quest_id=str(body.get("quest_id") or ""),
+                    channel_id=str(body.get("channel_id") or ""),
+                )
+            )
+            return
+        if path == "/api/quests/stop":
+            self._send_json(self.ctx.quests.stop_active())
+            return
+        if path == "/api/quests/claim":
+            self._send_json(
+                self.ctx.quests.claim_reward(
+                    quest_id=str(body.get("quest_id") or ""),
+                    captcha_key=str(body.get("captcha_key") or ""),
+                    captcha_rqtoken=str(body.get("captcha_rqtoken") or ""),
+                )
+            )
+            return
+        if path == "/api/auth/logout":
+            slot = str(body.get("slot") or "main").strip().lower()
+            if slot == "alt":
+                self.ctx.creds.reset_session_field("viewer_token")
+                self.ctx.bus.emit_log("settings", "info", "auth", "Logged out Alt Viewer account.")
+            else:
+                self.ctx.games.stop()
+                self.ctx.stream.stop()
+                self.ctx.quests.stop_active()
+                self.ctx.creds.reset_session_field("token")
+                self.ctx.bus.emit_log("settings", "info", "auth", "Logged out Main Discord account.")
+            self.ctx.creds._accounts_cache = None
+            self._send_json(self.ctx.creds.get_auth_accounts(force=True))
+            return
+        if path == "/api/auth/join-support":
+            self._send_json(
+                self.ctx.creds.join_support_server(
+                    field=str(body.get("field") or "token"),
+                    captcha_key=str(body.get("captcha_key") or ""),
+                    captcha_rqtoken=str(body.get("captcha_rqtoken") or ""),
+                    opt_in=(body.get("opt_in") is True),
+                )
+            )
+            return
 
         if path == "/api/open-url":
             target_url = str(body.get("url") or "").strip()
             allowed = {
-                "https://discord.gg/JaBugGHQ4m",
+                "https://discord.gg/rRsZZNzaqh",
                 "https://github.com/sonuworks/discord-badge-maximizer",
             }
             if target_url not in allowed:

@@ -37,7 +37,7 @@ CATALOG_CANDIDATES = (
     WORKSPACE_DIR / "data" / "games.json",
     WORKSPACE_DIR.parent / "data" / "games.json",
 )
-DATABASE_STORAGE_PATH = CATALOG_CANDIDATES[1]
+DATABASE_STORAGE_PATH = CATALOG_CANDIDATES[0]
 
 REST_IDENTITY_URL = "https://discord.com/api/v9/users/@me?with_analytics_token=true"
 DISCORD_USERS_API = "https://discord.com/api/v9/users"

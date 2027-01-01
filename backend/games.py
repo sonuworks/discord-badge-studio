@@ -726,9 +726,27 @@ def is_safe_binary_name(name: object) -> bool:
 
 
 def identify_windows_binary(game_record: dict) -> str:
-    for target in game_record.get("executables", []):
-        if target.get("os") == "win32" and is_safe_binary_name(target.get("name")):
-            return target["name"]
+    bad_tokens = ("launcher", "updater", "crash", "helper", "unins", "setup", "install", "bootstrap", "-test")
+    candidates: list[tuple[int, int, str]] = []
+    for idx, target in enumerate(game_record.get("executables", [])):
+        if target.get("os") != "win32":
+            continue
+        name = target.get("name")
+        if not is_safe_binary_name(name):
+            continue
+        low = str(name).lower()
+        base = low.split("/")[-1]
+        score = 0
+        if target.get("is_launcher"):
+            score += 100
+        if any(tok in base for tok in bad_tokens):
+            score += 50
+        if "shipping" in base:
+            score -= 10
+        candidates.append((score, idx, name))
+    if candidates:
+        candidates.sort(key=lambda x: (x[0], x[1]))
+        return candidates[0][2]
     return "game.exe"
 
 

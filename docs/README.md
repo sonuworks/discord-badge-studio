@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="../README.md"><img src="https://img.shields.io/badge/Back%20to-README-1f2937?style=flat-square" alt="Back to README" /></a>
-  <a href="https://discord.gg/JaBugGHQ4m"><img src="https://img.shields.io/badge/Discord-Support%20Server-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord Support" /></a>
+  <a href="https://discord.gg/rRsZZNzaqh"><img src="https://img.shields.io/badge/Discord-Support%20Server-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord Support" /></a>
   <a href="https://youtu.be/d7OfBuXf0HQ"><img src="https://img.shields.io/badge/YouTube-Walkthrough-FF0000?style=flat-square&logo=youtube&logoColor=white" alt="YouTube Walkthrough" /></a>
   <img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/License-MIT-success?style=flat-square" alt="MIT License" />
@@ -35,7 +35,9 @@
 | Guide | What You Will Find | Best For |
 | :--- | :--- | :--- |
 | **[Getting Started](getting-started.md)** | Python setup, dependencies, `launch_app.bat` / `main.py` menu, obtaining credentials, privacy toggles, first-run checklist | First-time users |
-| **[Desktop App Guide](desktop-app.md)** | Full walkthrough of every sidebar section: Dashboard, Streaming Studio, Games Studio, Live Console, Configuration, Profile, Badge Studio, HypeSquad, Support | Visual GUI users |
+| **[Desktop App Guide](desktop-app.md)** | Full walkthrough of every sidebar section with screenshots: Dashboard, Streaming Studio, Games Studio, Orb Void, Quests, Live Console, Configuration, Profile, Badge Studio, HypeSquad, Support | Visual GUI users |
+| **[Orb Void Guide](orb-void.md)** | Live Orb balance, all 10 cosmic Void tiers (`Eclipse` -> `Quasar`), select-account rollout warning, `to throw` vs `to earn`, confirmation receipt, API & errors | Orb Void users |
+| **[Quests Guide & Completer](quests.md)** | Discord-style Quests hub, Nitro `1.2x` bonus, safer paced video watcher & real-client Stand-Ins, `ACHIEVEMENT_IN_ACTIVITY`, in-app hCaptcha, lifetime badge ID `14` | Quest farmers |
 | **[Terminal Mode Guide](terminal-mode.md)** | Standalone CLI usage for `backend/games.py` and `backend/stream.py`, CLI flags, Windows Task Scheduler & Linux cron | Headless / server users |
 | **[Architecture & API](architecture.md)** | Mermaid system diagrams, Voice v8 + DAVE MLS sequence flow, Rate Limiter, local HTTP/SSE API endpoint reference | Developers & contributors |
 | **[Troubleshooting](troubleshooting.md)** | HTTP & Gateway codes (`401`, `403`, `405`, `429`, `4003`, `4004`), Stand-Ins detection, streaming hours not counting | Fixing issues quickly |
@@ -80,6 +82,8 @@ flowchart LR
 | **Game Time** | Cumulative hours playing detectable games | 1 hour | 5,000 hours | Desktop Stand-Ins (guaranteed) or Daily 24h Endpoint |
 | **Game Variety** | Unique detectable titles launched | 2 games | 100 games | Game Variety Booster (`1h` default per game) |
 | **Streaming** | Hours streaming live in VC with 1+ viewer | 1 hour | 5,000 hours | Streaming Studio + Alt Watcher (`OP 20`) |
+| **Orb Void** *(select rollout)* | Discord Orbs permanently thrown into the Void | 1 Orb | 500,000 Orbs | Orb Void Studio (`badge_id: 23`) |
+| **Quests** | Official Discord Quests completed (`badge_id: 14`) | 1 Quest | Unlimited | Quests Hub (Stand-Ins + Paced Video) |
 
 > [!TIP]
 > Discord does not update progression badges instantaneously. After claiming titles or finishing a stream session, expect Discord's analytics warehouse to reflect updated progress within **24 to 48 hours**.

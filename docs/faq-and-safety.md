@@ -94,6 +94,43 @@ Discord's `/api/v9/science` pipeline only records badge progression when both **
 
 ---
 
+## Additional Questions & Known Edge Cases
+
+### Why is Grand Theft Auto VI (GTA VI) not listed in Desktop Stand-Ins?
+`Grand Theft Auto VI` (`id: 1445160676522856458`) exists in Discord's catalog, but its `"executables"` array is currently empty (only Xbox SKUs are listed). Because Stand-Ins work by running a real Windows `.exe` name that Discord Desktop watches for, titles without a `win32` executable are filtered out automatically.
+
+### Do I need to manually copy cookies, analytics tokens, or fingerprints?
+No. Sign in once using the in-app **Discord-style Login modal** (from the top-right pill or **Configuration -> Connected Discord Accounts**). After real-time login, the app automatically fetches/generates base cookies, `analytics_token`, and executable `fingerprint` inside `session.json`.
+
+### Why did a Quest show `Claim 840 Orbs` instead of `700` (or `240` instead of `200`)?
+Full Discord Nitro (`premium_type == 2`) grants a **1.2x (+20%) Orb multiplier** on Orb quests. Nitro Basic (`3`) and Classic (`1`) stay at `1.0x`.
+
+### Why can't `ACHIEVEMENT_IN_ACTIVITY` quests be finished automatically?
+Those quests (such as **Werwulf**) require completing an actual in-game objective inside Discord's Activity iframe rather than watching a video or running a desktop game. Open them directly in Discord Desktop/Web, click **Launch Quest**, and finish the short step.
+
+### Can I remove game titles or playtime once claimed?
+No. Once game titles or playtime events are accepted by Discord's `/api/v9/science` analytics warehouse (or recorded by Discord Desktop via Stand-Ins), **they cannot be removed, reverted, or undone** from your Discord profile. Resetting `session.json` only clears your local tracking list inside this app and does not erase anything on Discord's servers.
+
+### Is the Quest Completer safe? How does it work?
+It is cleaner and less invasive than typical DevTools webpack snippets, though automating quests still carries Discord Terms of Service risk (never guarantee zero risk on a main account).
+- **`PLAY_ON_DESKTOP` quests:** instead of injecting JavaScript into Discord's memory (`RunningGameStore`), the app launches a harmless local **Desktop Stand-In executable** matching the game's real binary name (`win64/marvel-win64-shipping.exe`, `petitplanet.exe`, etc.) so your untouched Discord Desktop app detects it natively.
+- **`WATCH_VIDEO` / Mobile video quests:** sends **jittered real-time progress updates** (`5.2s` to `7.8s` steps) through the centralized `RATE_LIMITER` with `429` backoff instead of instant-skipping.
+- **Manual captcha solving:** whenever Discord asks for hCaptcha to **Accept a Quest** or **Claim a Reward**, the app opens a visible **in-app captcha popup** (`/captcha-widget`) for you to solve manually before retrying automatically.
+
+### What is the guaranteed method for Game Time hours?
+Use **Desktop Stand-Ins Mode** (not just the Daily 24h Endpoint batch, which Discord may ignore on some accounts):
+1. Install the official **Discord Desktop app** and log into the **same account** you configured in Discord Badge Studio.
+2. Open **Games Studio -> Desktop Stand-Ins Mode** (or **Terminal Mode -> Game Script -> Option 3**).
+3. Search for any detectable game (for example, `VALORANT`, `Cyberpunk 2077`, or `Red Dead Redemption 2`), select it, set your duration, and click launch.
+4. Keep Discord Desktop open while the harmless zero-GPU stand-in runs so Discord natively records your Game Time hours.
+
+### Can I run Discord Badge Studio on mobile (Android / iOS)?
+- **Desktop App & Desktop Stand-Ins:** Require a PC (**Windows 10/11** primary; Linux/macOS supported for UI & CLI).
+- **Android (Termux):** You can run the standalone Python CLI scripts headlessly (`python -m backend.stream` for Go Live streaming and `python -m backend.games` for `/science` variety/endpoint tasks). **Desktop Stand-Ins** cannot run on mobile because Discord Desktop is required.
+- **iOS:** Not supported directly. Use a PC or consider 24/7 Cloud Hosting if you want continuous uptime without keeping a computer powered on.
+
+---
+
 ## Security & Publishing Checklist (Fork)
 
 Before sharing logs, screenshots, or publishing your copy of the repository:
@@ -107,7 +144,7 @@ Before sharing logs, screenshots, or publishing your copy of the repository:
 
 <div align="center">
 
-[![Discord Support](https://img.shields.io/badge/Discord-Join%20Support%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/JaBugGHQ4m)
+[![Discord Support](https://img.shields.io/badge/Discord-Join%20Support%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/rRsZZNzaqh)
 
 Released under the [MIT License](../LICENSE).
 

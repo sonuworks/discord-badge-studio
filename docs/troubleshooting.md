@@ -91,6 +91,20 @@ Discord disabled `POST` and `PUT` on `/api/v9/hypesquad/online` at the API edge 
 
 ---
 
+### `Failed to fetch` on Login or Any Button
+
+This browser error means the app window could **not reach the local Python backend** (`127.0.0.1`). Check these four things in order:
+
+1. **Always launch via `launch_app.bat` or `python main.py`:** Do **not** double-click `app/index.html` directly (`file:///...`). The UI needs the Python server started by `main.py`.
+2. **Keep the `main.py` terminal window open:** Closing or crashing the launcher terminal kills the backend server, causing `Failed to fetch` on login and every button. Restart `main.py` (App mode) to reconnect.
+3. **Restart after updating files:** If you pulled/replaced files while an older copy of `main.py` was running, close all app/terminal windows and relaunch `main.py` so the updated `/api/*` routes load.
+4. **Firewall, antivirus, or VPN/proxy blocking loopback:** Whitelist `python.exe` for local connections (`127.0.0.1`), and temporarily disable strict VPN/proxy rules or browser extensions that block `localhost` / `127.0.0.1`.
+
+> [!TIP]
+> If the error still happens on a fresh restart, check the `main.py` terminal window for any Python traceback and share the masked lines in the Support Server.
+
+---
+
 ### `April Fools` Badge Name Mismatch
 
 Earlier builds mapped `april_fools_2026` incorrectly. This is already fixed:
@@ -103,7 +117,7 @@ Earlier builds mapped `april_fools_2026` incorrectly. This is already fixed:
 
 1. Open **Live Console** and click **Export `.log`** (make sure **Mask Tokens in Console** is **ON**).
 2. Review the **Ticket Guide & Support Rules** inside the app's **Support & Hosting** tab.
-3. Open a ticket in the **[Discord Support Server](https://discord.gg/JaBugGHQ4m)** with the tab name (`Games Studio` / `Streaming Studio` / `Configuration`) and masked log lines.
+3. Open a ticket in the **[Discord Support Server](https://discord.gg/rRsZZNzaqh)** with the tab name (`Games Studio` / `Streaming Studio` / `Configuration`) and masked log lines.
 
 ---
 

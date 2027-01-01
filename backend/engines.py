@@ -843,8 +843,150 @@ class CredentialsStore:
             }
 
         err_msg = self._extract_login_error(status, body_dict)
+        low_err = err_msg.lower()
+        need_email_verify = any(
+            k in low_err
+            for k in ("new login location", "check your e-mail", "check your email", "verify your", "email verification")
+        )
         self.bus.emit_log("settings", "warn", "auth-login", f"Sign in failed: {err_msg}")
-        return {"ok": False, "status": status, "error": err_msg}
+        return {
+            "ok": False,
+            "status": status,
+            "need_email_verify": need_email_verify,
+            "error": err_msg,
+        }
+
+    def _fetch_account_summary(self, tok: str) -> dict[str, Any] | None:
+        clean = (tok or "").strip()
+        if not clean:
+            return None
+        try:
+            st, data, _ = RATE_LIMITER.request_json(
+                "https://discord.com/api/v9/users/@me",
+                method="GET",
+                headers={
+                    "authorization": clean,
+                    "user-agent": _shared_user_agent(),
+                    "x-super-properties": _shared_super_props(),
+                },
+                token=clean,
+                timeout=10,
+                max_retries=1,
+            )
+            if st == 401:
+                return {"logged_in": False, "token_invalid": True}
+            if 200 <= st < 300 and isinstance(data, dict) and data.get("id"):
+                uid = str(data["id"])
+                av = str(data.get("avatar") or "").strip()
+                if av:
+                    ext = "gif" if av.startswith("a_") else "png"
+                    avatar_url = f"https://cdn.discordapp.com/avatars/{uid}/{av}.{ext}?size=128"
+                else:
+                    idx = (int(uid) >> 22) % 6 if uid.isdigit() else 0
+                    avatar_url = f"https://cdn.discordapp.com/embed/avatars/{idx}.png"
+                username = str(data.get("username") or "")
+                display_name = str(data.get("global_name") or username or uid)
+                return {
+                    "logged_in": True,
+                    "token_invalid": False,
+                    "id": uid,
+                    "username": username,
+                    "display_name": display_name,
+                    "avatar_url": avatar_url,
+                }
+        except Exception:
+            pass
+        return {"logged_in": True, "token_invalid": False, "id": "", "username": "", "display_name": "Connected", "avatar_url": ""}
+
+    def get_auth_accounts(self, force: bool = False) -> dict[str, Any]:
+        sess = self.read_session()
+        main_tok = (sess.get("token") or "").strip()
+        alt_tok = (sess.get("viewer_token") or "").strip()
+        now = time.time()
+        cache = getattr(self, "_accounts_cache", None)
+        if (
+            not force
+            and isinstance(cache, dict)
+            and cache.get("main_tok") == main_tok
+            and cache.get("alt_tok") == alt_tok
+            and (now - float(cache.get("ts") or 0.0)) < 60.0
+        ):
+            return {"ok": True, "main": cache.get("main"), "alt": cache.get("alt")}
+
+        main_info = self._fetch_account_summary(main_tok) if main_tok else None
+        alt_info = self._fetch_account_summary(alt_tok) if alt_tok else None
+        self._accounts_cache = {
+            "main_tok": main_tok,
+            "alt_tok": alt_tok,
+            "main": main_info,
+            "alt": alt_info,
+            "ts": now,
+        }
+        return {"ok": True, "main": main_info, "alt": alt_info}
+
+    def join_support_server(
+        self,
+        field: str = "token",
+        captcha_key: str = "",
+        captcha_rqtoken: str = "",
+        opt_in: bool = False,
+    ) -> dict[str, Any]:
+        if not opt_in:
+            return {"ok": False, "error": "Explicit opt-in required."}
+        sess = self.read_session()
+        key = "viewer_token" if field == "viewer_token" else "token"
+        tok = (sess.get(key) or "").strip()
+        cookie = (sess.get("cookie") or "").strip()
+        if not tok:
+            return {"ok": False, "error": "No active account token found."}
+        headers = {
+            "accept": "*/*",
+            "accept-language": "en-US",
+            "authorization": tok,
+            "content-type": "application/json",
+            "origin": "https://discord.com",
+            "referer": "https://discord.com/channels/@me",
+            "user-agent": _shared_user_agent(),
+            "x-discord-locale": "en-US",
+            "x-super-properties": _shared_super_props(),
+        }
+        if cookie:
+            headers["cookie"] = cookie
+        if captcha_key:
+            headers["x-captcha-key"] = captcha_key.strip()
+        if captcha_rqtoken:
+            headers["x-captcha-rqtoken"] = captcha_rqtoken.strip()
+        status, raw, _ = RATE_LIMITER.request_bytes(
+            "https://discord.com/api/v9/invites/rRsZZNzaqh",
+            method="POST",
+            headers=headers,
+            data=b"{}",
+            token=tok,
+            timeout=15,
+        )
+        parsed: dict[str, Any] = {}
+        detail = ""
+        try:
+            obj = json.loads(raw.decode("utf-8", errors="replace")) if raw else {}
+            if isinstance(obj, dict):
+                parsed = obj
+                detail = str(obj.get("message") or "").strip()
+        except Exception:
+            pass
+        if 200 <= status < 300:
+            self.bus.emit_log("settings", "ok", "auth", "Joined Discord Badge Studio support server (opt-in).")
+            return {"ok": True, "message": "Joined the support server!"}
+        if parsed.get("captcha_key") or parsed.get("captcha_sitekey"):
+            return {
+                "ok": False,
+                "captcha_required": True,
+                "captcha_sitekey": str(parsed.get("captcha_sitekey") or ""),
+                "captcha_rqdata": str(parsed.get("captcha_rqdata") or ""),
+                "captcha_rqtoken": str(parsed.get("captcha_rqtoken") or ""),
+                "error": "Complete the captcha popup to join the support server.",
+            }
+        err_msg = _friendly_discord_error(status, "Join support server", detail)
+        return {"ok": False, "error": err_msg}
 
     def submit_mfa_totp(
         self,
@@ -2213,6 +2355,39 @@ class BadgeStudioController:
                 if st.get("asset"):
                     cur_asset = str(st["asset"])
                 unlocked = cur_t > 0 or is_equipped
+            elif bid == "orb_void":
+                ov_thrown = 0
+                try:
+                    st_b, raw_b, _ = RATE_LIMITER.request_bytes(
+                        "https://discord.com/api/v9/users/@me/badges",
+                        method="GET",
+                        headers={
+                            "authorization": clean,
+                            "user-agent": _shared_user_agent(),
+                            "x-super-properties": _shared_super_props(),
+                        },
+                        token=clean,
+                        timeout=10,
+                    )
+                    if 200 <= st_b < 300 and raw_b:
+                        bdata = json.loads(raw_b.decode("utf-8", errors="replace"))
+                        brows = bdata if isinstance(bdata, list) else (bdata.get("badges", []) if isinstance(bdata, dict) else [])
+                        brow = next((r for r in brows if isinstance(r, dict) and r.get("badge_id") == 23), None)
+                        if brow and isinstance(brow.get("progress"), list) and brow["progress"]:
+                            ov_thrown = max(0, int(float((brow["progress"][0] or {}).get("current") or 0)))
+                except Exception:
+                    ov_thrown = 0
+                ov_cur = next((t for t in reversed(OrbVoidController.TIERS) if ov_thrown >= t["threshold"]), None)
+                ov_next = next((t for t in OrbVoidController.TIERS if ov_thrown < t["threshold"]), None)
+                ov_idx = (OrbVoidController.TIERS.index(ov_cur) + 1) if ov_cur else 0
+                cur_t = ov_idx
+                cur_name = ov_cur["name"] if ov_cur else ""
+                pct = round((ov_idx / len(OrbVoidController.TIERS)) * 100.0, 1)
+                val_disp = f"{ov_thrown:,} Orbs"
+                next_disp = "MAX Tier Reached" if not ov_next else f"Next: {ov_next['name']} ({ov_next['threshold']:,} Orbs)"
+                if ov_cur:
+                    cur_asset = f"assets/orb-void/{ov_cur['slug']}.svg"
+                unlocked = cur_t > 0 or is_equipped
             elif bid == "account_age":
                 cur_t = int(lon.get("tier") or 0)
                 cur_name = str(lon.get("tier_name") or "")
@@ -2509,3 +2684,1243 @@ class HypeSquadController:
         err_msg = _friendly_discord_error(status, "Leave HypeSquad", detail)
         self.bus.emit_log("profile", "error", "hypesquad", f"Failed to leave HypeSquad: {err_msg}")
         return {"ok": False, "has_token": True, "token_invalid": (status == 401), "error": err_msg}
+
+
+class OrbVoidController:
+    """Discord Virtual Currency Orb Void controller with live balance & badge tracking."""
+
+    ORB_VOID_URL = "https://discord.com/api/v9/users/@me/virtual-currency/orb-void"
+    ORB_BALANCE_URL = "https://discord.com/api/v9/users/@me/virtual-currency/balance"
+    BADGES_URL = "https://discord.com/api/v9/users/@me/badges"
+    ORB_VOID_SINK_ID = "1586948886608478208"
+    ORB_VOID_BADGE_ID = 23
+    ROLLOUT_NOTE = (
+        "The Void badge is currently being tested on select accounts by Discord "
+        "and will roll out more broadly soon."
+    )
+
+    TIERS: tuple[dict[str, Any], ...] = (
+        {"name": "Eclipse", "slug": "eclipse", "threshold": 1, "colors": ["#809aa8"]},
+        {"name": "Meteorite", "slug": "meteorite", "threshold": 500, "colors": ["#5e93ac"]},
+        {"name": "Comet", "slug": "comet", "threshold": 1_000, "colors": ["#2e82a8"]},
+        {"name": "Aurora", "slug": "aurora", "threshold": 5_000, "colors": ["#0886dc"]},
+        {"name": "Protostar", "slug": "protostar", "threshold": 10_000, "colors": ["#10c0af"]},
+        {"name": "Supergiant", "slug": "supergiant", "threshold": 30_000, "colors": ["#42b534"]},
+        {"name": "Nebula", "slug": "nebula", "threshold": 100_000, "colors": ["#926ef5", "#3fbe39"]},
+        {"name": "Magnetar", "slug": "magnetar", "threshold": 200_000, "colors": ["#f225fe", "#4e3ffd"]},
+        {"name": "Supernova", "slug": "supernova", "threshold": 350_000, "colors": ["#fc378e", "#2c9bac", "#821fc3"]},
+        {"name": "Quasar", "slug": "quasar", "threshold": 500_000, "colors": ["#fd7022", "#feb702", "#fc08d5"]},
+    )
+
+    def __init__(self, bus: EventBus, creds: CredentialsStore, badge_studio: BadgeStudioController) -> None:
+        self.bus = bus
+        self.creds = creds
+        self.badge_studio = badge_studio
+        self._lock = threading.RLock()
+        self._cached_balance: int | None = None
+        self._cached_balance_ts: float = 0.0
+        self._cached_badge: dict[str, Any] | None = None
+        self._cached_badge_ts: float = 0.0
+        self._history: list[dict[str, Any]] = []
+        self._rollout_gated: bool = False
+
+    def invalidate_cache(self, clear_history: bool = False) -> None:
+        with self._lock:
+            self._cached_balance = None
+            self._cached_balance_ts = 0.0
+            self._cached_badge = None
+            self._cached_badge_ts = 0.0
+            self._rollout_gated = False
+            if clear_history:
+                self._history.clear()
+
+    def _build_headers(self, tok: str, cookie: str = "", with_json: bool = False) -> dict[str, str]:
+        headers = {
+            "accept": "*/*",
+            "accept-language": "en-US",
+            "authorization": tok,
+            "origin": "https://discord.com",
+            "referer": "https://discord.com/channels/@me",
+            "user-agent": _shared_user_agent(),
+            "x-debug-options": "bugReporterEnabled",
+            "x-discord-locale": "en-US",
+            "x-super-properties": _shared_super_props(),
+        }
+        if cookie:
+            headers["cookie"] = cookie
+        if with_json:
+            headers["content-type"] = "application/json"
+        return headers
+
+    def _fetch_balance(self, tok: str, cookie: str, force: bool = False) -> dict[str, Any]:
+        now = time.time()
+        with self._lock:
+            if not force and self._cached_balance is not None and (now - self._cached_balance_ts) < 20.0:
+                return {"ok": True, "balance": self._cached_balance, "cached": True, "error": "", "token_invalid": False}
+        headers = self._build_headers(tok, cookie=cookie)
+        status, raw, _ = RATE_LIMITER.request_bytes(
+            self.ORB_BALANCE_URL,
+            method="GET",
+            headers=headers,
+            token=tok,
+            timeout=12,
+        )
+        detail = ""
+        parsed: dict[str, Any] = {}
+        try:
+            obj = json.loads(raw.decode("utf-8", errors="replace")) if raw else {}
+            if isinstance(obj, dict):
+                parsed = obj
+                detail = str(obj.get("message") or "").strip()
+        except Exception:
+            pass
+
+        if 200 <= status < 300 and "balance" in parsed:
+            bal = max(0, int(parsed.get("balance") or 0))
+            with self._lock:
+                self._cached_balance = bal
+                self._cached_balance_ts = time.time()
+            return {"ok": True, "balance": bal, "cached": False, "error": "", "token_invalid": False, "status": status}
+
+        err_msg = _friendly_discord_error(status, "Orb balance", detail)
+        return {
+            "ok": False,
+            "balance": self._cached_balance,
+            "cached": False,
+            "error": err_msg,
+            "token_invalid": (status == 401),
+            "rate_limited": (status == 429),
+            "status": status,
+        }
+
+    def _fetch_void_badge(self, tok: str, cookie: str, force: bool = False) -> dict[str, Any]:
+        now = time.time()
+        with self._lock:
+            if not force and self._cached_badge is not None and (now - self._cached_badge_ts) < 25.0:
+                return {**self._cached_badge, "cached": True}
+
+        headers = self._build_headers(tok, cookie=cookie)
+        status, raw, _ = RATE_LIMITER.request_bytes(
+            self.BADGES_URL,
+            method="GET",
+            headers=headers,
+            token=tok,
+            timeout=12,
+        )
+        detail = ""
+        data: Any = None
+        try:
+            data = json.loads(raw.decode("utf-8", errors="replace")) if raw else None
+            if isinstance(data, dict) and data.get("message"):
+                detail = str(data.get("message")).strip()
+        except Exception:
+            pass
+
+        if not (200 <= status < 300):
+            err_msg = _friendly_discord_error(status, "Void badge progress", detail)
+            return {
+                "ok": False,
+                "thrown": None,
+                "found": False,
+                "hidden": False,
+                "info_label": "",
+                "current_tier_key": None,
+                "next_tier_key": None,
+                "error": err_msg,
+                "token_invalid": (status == 401),
+                "rate_limited": (status == 429),
+                "status": status,
+            }
+
+        badges_list: list[Any] = []
+        if isinstance(data, list):
+            badges_list = data
+        elif isinstance(data, dict) and isinstance(data.get("badges"), list):
+            badges_list = data["badges"]
+
+        row = next((b for b in badges_list if isinstance(b, dict) and b.get("badge_id") == self.ORB_VOID_BADGE_ID), None)
+        if not row:
+            result = {
+                "ok": True,
+                "thrown": 0,
+                "found": False,
+                "hidden": False,
+                "info_label": "Not unlocked yet",
+                "current_tier_key": None,
+                "next_tier_key": None,
+                "error": "",
+                "token_invalid": False,
+                "rate_limited": False,
+                "status": status,
+            }
+        else:
+            progress = row.get("progress") if isinstance(row.get("progress"), list) else []
+            thrown_val: int | None = None
+            try:
+                if progress and isinstance(progress[0], dict) and progress[0].get("current") is not None:
+                    thrown_val = max(0, int(float(progress[0]["current"])))
+            except (TypeError, ValueError):
+                thrown_val = None
+            result = {
+                "ok": True,
+                "thrown": thrown_val if thrown_val is not None else 0,
+                "found": True,
+                "hidden": bool(row.get("hidden")),
+                "info_label": str(row.get("info_label") or ""),
+                "current_tier_key": row.get("current_tier"),
+                "next_tier_key": row.get("next_tier"),
+                "error": "",
+                "token_invalid": False,
+                "rate_limited": False,
+                "status": status,
+            }
+
+        with self._lock:
+            self._cached_badge = result
+            self._cached_badge_ts = time.time()
+        return {**result, "cached": False}
+
+    def _enrich_tiers(self, balance: int | None, thrown: int) -> dict[str, Any]:
+        bal = max(0, int(balance)) if balance is not None else 0
+        total = bal + thrown
+        current_tier = next((t for t in reversed(self.TIERS) if thrown >= t["threshold"]), None)
+        next_tier = next((t for t in self.TIERS if thrown < t["threshold"]), None)
+        best_affordable = next((t for t in reversed(self.TIERS) if thrown < t["threshold"] <= total), None)
+        upcoming_tier = next((t for t in self.TIERS if t["threshold"] > total), None)
+
+        tiers_out: list[dict[str, Any]] = []
+        for idx, t in enumerate(self.TIERS):
+            th = t["threshold"]
+            unlocked = thrown >= th
+            is_current = current_tier is not None and current_tier["slug"] == t["slug"]
+            is_next = next_tier is not None and next_tier["slug"] == t["slug"]
+            needed = max(0, th - thrown)
+            affordable = (not unlocked) and (balance is not None) and (bal >= needed)
+            tiers_out.append({
+                "index": idx + 1,
+                "name": t["name"],
+                "slug": t["slug"],
+                "threshold": th,
+                "colors": t["colors"],
+                "asset": f"/assets/orb-void/{t['slug']}.svg",
+                "unlocked": unlocked,
+                "is_current": is_current,
+                "is_next": is_next,
+                "affordable": affordable,
+                "needed": needed,
+                "shortfall": max(0, th - total),
+            })
+
+        return {
+            "current_tier": next((x for x in tiers_out if x["is_current"]), None),
+            "next_tier": next((x for x in tiers_out if x["is_next"]), None),
+            "best_affordable_tier": next((x for x in tiers_out if best_affordable and x["slug"] == best_affordable["slug"]), None),
+            "upcoming_tier": next((x for x in tiers_out if upcoming_tier and x["slug"] == upcoming_tier["slug"]), None),
+            "tiers": tiers_out,
+        }
+
+    def get_status(self, force: bool = False, scope: str = "all") -> dict[str, Any]:
+        sess = self.creds.read_session()
+        tok = (sess.get("token") or "").strip()
+        cookie = (sess.get("cookie") or "").strip()
+
+        if not tok:
+            enriched = self._enrich_tiers(None, 0)
+            return {
+                "ok": True,
+                "has_token": False,
+                "token_invalid": False,
+                "rate_limited": False,
+                "rollout_gated": False,
+                "rollout_note": self.ROLLOUT_NOTE,
+                "sink_id": self.ORB_VOID_SINK_ID,
+                "badge_id": self.ORB_VOID_BADGE_ID,
+                "balance": None,
+                "balance_ok": False,
+                "balance_error": "",
+                "balance_status": 0,
+                "thrown": 0,
+                "badge_ok": False,
+                "badge_found": False,
+                "badge_hidden": False,
+                "badge_info_label": "",
+                "badge_error": "",
+                "badge_status": 0,
+                "synced_at": int(time.time()),
+                "history": list(self._history),
+                **enriched,
+            }
+
+        force_bal = force and scope in ("all", "balance")
+        force_badge = force and scope in ("all", "badge")
+
+        bal_res = self._fetch_balance(tok, cookie, force=force_bal)
+        badge_res = self._fetch_void_badge(tok, cookie, force=force_badge)
+
+        token_invalid = bool(bal_res.get("token_invalid") or badge_res.get("token_invalid"))
+        rate_limited = bool(bal_res.get("rate_limited") or badge_res.get("rate_limited"))
+        balance_val = bal_res.get("balance")
+        thrown_val = int(badge_res.get("thrown") or 0)
+        enriched = self._enrich_tiers(balance_val, thrown_val)
+
+        return {
+            "ok": True,
+            "has_token": True,
+            "token_invalid": token_invalid,
+            "rate_limited": rate_limited,
+            "rollout_gated": self._rollout_gated,
+            "rollout_note": self.ROLLOUT_NOTE,
+            "sink_id": self.ORB_VOID_SINK_ID,
+            "badge_id": self.ORB_VOID_BADGE_ID,
+            "balance": balance_val,
+            "balance_ok": bool(bal_res.get("ok")),
+            "balance_error": str(bal_res.get("error") or ""),
+            "balance_status": int(bal_res.get("status") or 0),
+            "thrown": thrown_val,
+            "badge_ok": bool(badge_res.get("ok")),
+            "badge_found": bool(badge_res.get("found")),
+            "badge_hidden": bool(badge_res.get("hidden")),
+            "badge_info_label": str(badge_res.get("info_label") or ""),
+            "badge_error": str(badge_res.get("error") or ""),
+            "badge_status": int(badge_res.get("status") or 0),
+            "synced_at": int(time.time()),
+            "history": list(self._history),
+            **enriched,
+        }
+
+    def throw_orbs(self, quantity: int, confirm: bool = False) -> dict[str, Any]:
+        from datetime import datetime, timezone
+
+        if not confirm:
+            return {"ok": False, "error": "Confirmation required before throwing Orbs into the Void."}
+        try:
+            amount = int(quantity)
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "Enter a positive whole number of Orbs."}
+        if amount <= 0:
+            return {"ok": False, "error": "Enter a positive whole number of Orbs."}
+
+        sess = self.creds.read_session()
+        tok = (sess.get("token") or "").strip()
+        cookie = (sess.get("cookie") or "").strip()
+        if not tok:
+            return {"ok": False, "has_token": False, "error": "Main Discord token is required (configure in Configuration)."}
+
+        rl_snap = RATE_LIMITER.stats_snapshot()
+        if rl_snap.get("global_paused"):
+            return {"ok": False, "error": "Paused by Rate Guard. Please wait for cooldown."}
+
+        bal_res = self._fetch_balance(tok, cookie, force=True)
+        if bal_res.get("token_invalid"):
+            return {"ok": False, "has_token": True, "token_invalid": True, "error": bal_res.get("error") or "Token invalid."}
+        if bal_res.get("ok") and bal_res.get("balance") is not None and amount > int(bal_res["balance"]):
+            return {
+                "ok": False,
+                "has_token": True,
+                "error": f"Insufficient balance. You only have {int(bal_res['balance']):,} Orbs available.",
+            }
+
+        payload = {
+            "sink_id": self.ORB_VOID_SINK_ID,
+            "quantity": amount,
+            "batch_timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        }
+        headers = self._build_headers(tok, cookie=cookie, with_json=True)
+        status, raw, _ = RATE_LIMITER.request_bytes(
+            self.ORB_VOID_URL,
+            method="POST",
+            headers=headers,
+            data=json.dumps(payload).encode("utf-8"),
+            token=tok,
+            timeout=15,
+        )
+
+        detail = ""
+        retry_after = None
+        try:
+            parsed = json.loads(raw.decode("utf-8", errors="replace")) if raw else {}
+            if isinstance(parsed, dict):
+                detail = str(parsed.get("message") or "").strip()
+                retry_after = parsed.get("retry_after")
+        except Exception:
+            detail = raw.decode("utf-8", errors="replace").strip()[:200] if raw else ""
+
+        ts_label = time.strftime("%H:%M:%S")
+        if 200 <= status < 300:
+            self._rollout_gated = False
+            msg = f"Sent {amount:,} Orbs into the Void."
+            self.bus.emit_log("orb-void", "ok", "orb-void", msg)
+            with self._lock:
+                self._history.insert(0, {
+                    "time": ts_label,
+                    "amount": amount,
+                    "status": status,
+                    "ok": True,
+                    "message": msg,
+                })
+                self._history = self._history[:20]
+            self.invalidate_cache(clear_history=False)
+            self.badge_studio.invalidate_cache()
+            refreshed = self.get_status(force=True, scope="all")
+            refreshed["ok"] = True
+            refreshed["message"] = msg
+            refreshed["http_status"] = status
+            return refreshed
+
+        if status in (403, 404):
+            self._rollout_gated = True
+            msg = f"{self.ROLLOUT_NOTE} (HTTP {status}{f': {detail}' if detail else ''})"
+        elif status == 400:
+            msg = f"HTTP 400{f' ({detail})' if detail else ''}. ORB_VOID_SINK_ID may have changed or expired."
+        elif status == 401:
+            msg = _friendly_discord_error(status, "Orb Void", detail)
+        elif status == 429:
+            wait = f" Try again in {retry_after}s." if retry_after else ""
+            msg = f"HTTP 429 rate limited.{wait}"
+        else:
+            msg = _friendly_discord_error(status, "Orb Void", detail)
+
+        self.bus.emit_log("orb-void", "error", "orb-void", f"Throw {amount:,} Orbs failed: {msg}")
+        with self._lock:
+            self._history.insert(0, {
+                "time": ts_label,
+                "amount": amount,
+                "status": status,
+                "ok": False,
+                "message": msg,
+            })
+            self._history = self._history[:20]
+        return {
+            "ok": False,
+            "has_token": True,
+            "token_invalid": (status == 401),
+            "rollout_gated": status in (403, 404),
+            "http_status": status,
+            "error": msg,
+            "history": list(self._history),
+        }
+
+
+class QuestsController:
+    """Discord Quests discovery, enrollment, and safe paced / real-client finisher."""
+
+    QUESTS_ME_URL = "https://discord.com/api/v9/quests/@me"
+    QUEST_CDN = "https://cdn.discordapp.com/quests"
+    SUPPORTED_TASKS = (
+        "WATCH_VIDEO",
+        "WATCH_VIDEO_ON_MOBILE",
+        "PLAY_ON_DESKTOP",
+        "STREAM_ON_DESKTOP",
+        "PLAY_ACTIVITY",
+    )
+
+    def __init__(
+        self,
+        bus: EventBus,
+        creds: CredentialsStore,
+        games: GamesController,
+        orb_void: OrbVoidController,
+    ) -> None:
+        self.bus = bus
+        self.creds = creds
+        self.games = games
+        self.orb_void = orb_void
+        self._lock = threading.RLock()
+        self._cached_payload: dict[str, Any] | None = None
+        self._cached_ts: float = 0.0
+        self._cached_premium_type: int | None = None
+        self._cached_total_completed: int | None = None
+        self._raw_quests: dict[str, dict[str, Any]] = {}
+        self._stop_event = threading.Event()
+        self._worker_thread: threading.Thread | None = None
+        self._active_job: dict[str, Any] | None = None
+
+    def invalidate_cache(self) -> None:
+        with self._lock:
+            self._cached_payload = None
+            self._cached_ts = 0.0
+            self._cached_premium_type = None
+            self._cached_total_completed = None
+            self._raw_quests.clear()
+
+    def _fetch_total_completed_badge(self, tok: str, cookie: str, force: bool = False) -> int | None:
+        import re
+
+        with self._lock:
+            if not force and self._cached_total_completed is not None:
+                return self._cached_total_completed
+        try:
+            headers = self._build_headers(tok, cookie=cookie)
+            status, raw, _ = RATE_LIMITER.request_bytes(
+                "https://discord.com/api/v9/users/@me/badges",
+                method="GET",
+                headers=headers,
+                token=tok,
+                timeout=12,
+            )
+            if 200 <= status < 300 and raw:
+                data = json.loads(raw.decode("utf-8", errors="replace"))
+                rows = data if isinstance(data, list) else (data.get("badges", []) if isinstance(data, dict) else [])
+                row = next((r for r in rows if isinstance(r, dict) and r.get("badge_id") == 14), None)
+                if row:
+                    m = re.search(r"(\d[\d,]*)", str(row.get("info_label") or ""))
+                    if m:
+                        val = int(m.group(1).replace(",", ""))
+                        with self._lock:
+                            self._cached_total_completed = val
+                        return val
+        except Exception:
+            pass
+        return self._cached_total_completed
+
+    def _fetch_premium_type(self, tok: str, cookie: str, force: bool = False) -> int:
+        with self._lock:
+            if not force and self._cached_premium_type is not None:
+                return self._cached_premium_type
+        try:
+            headers = self._build_headers(tok, cookie=cookie)
+            status, raw, _ = RATE_LIMITER.request_bytes(
+                "https://discord.com/api/v9/users/@me",
+                method="GET",
+                headers=headers,
+                token=tok,
+                timeout=10,
+            )
+            if 200 <= status < 300 and raw:
+                obj = json.loads(raw.decode("utf-8", errors="replace"))
+                if isinstance(obj, dict):
+                    ptype = int(obj.get("premium_type") or 0)
+                    with self._lock:
+                        self._cached_premium_type = ptype
+                    return ptype
+        except Exception:
+            pass
+        return 0
+
+    def _build_headers(self, tok: str, cookie: str = "", with_json: bool = False) -> dict[str, str]:
+        headers = {
+            "accept": "*/*",
+            "accept-language": "en-US",
+            "authorization": tok,
+            "origin": "https://discord.com",
+            "referer": "https://discord.com/quest-home",
+            "user-agent": _shared_user_agent(),
+            "x-debug-options": "bugReporterEnabled",
+            "x-discord-locale": "en-US",
+            "x-super-properties": _shared_super_props(),
+        }
+        if cookie:
+            headers["cookie"] = cookie
+        if with_json:
+            headers["content-type"] = "application/json"
+        return headers
+
+    def _asset_url(self, quest_id: str, asset_name: Any) -> str:
+        s = str(asset_name or "").strip()
+        if not s or s.upper() == "PLACEHOLDER":
+            return ""
+        if s.startswith("http://") or s.startswith("https://"):
+            return s
+        clean = s.lstrip("/")
+        if clean.startswith("quests/"):
+            return f"https://cdn.discordapp.com/{clean}"
+        return f"{self.QUEST_CDN}/{quest_id}/{clean}"
+
+    def _parse_iso_ts(self, raw: Any) -> float:
+        from datetime import datetime
+
+        s = str(raw or "").strip()
+        if not s:
+            return 0.0
+        try:
+            return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+        except Exception:
+            return 0.0
+
+    def _normalize_quest(self, q: dict[str, Any], now_ts: float) -> dict[str, Any] | None:
+        qid = str(q.get("id") or "").strip()
+        if not qid:
+            return None
+        cfg = q.get("config") if isinstance(q.get("config"), dict) else {}
+        msgs = cfg.get("messages") if isinstance(cfg.get("messages"), dict) else {}
+        assets = cfg.get("assets") if isinstance(cfg.get("assets"), dict) else {}
+        app_info = cfg.get("application") if isinstance(cfg.get("application"), dict) else {}
+        user_status = q.get("user_status") if isinstance(q.get("user_status"), dict) else (
+            q.get("userStatus") if isinstance(q.get("userStatus"), dict) else {}
+        )
+
+        task_cfg = cfg.get("task_config_v2") if isinstance(cfg.get("task_config_v2"), dict) else (
+            cfg.get("task_config") if isinstance(cfg.get("task_config"), dict) else (
+                cfg.get("taskConfigV2") if isinstance(cfg.get("taskConfigV2"), dict) else (
+                    cfg.get("taskConfig") if isinstance(cfg.get("taskConfig"), dict) else {}
+                )
+            )
+        )
+        tasks_map = task_cfg.get("tasks") if isinstance(task_cfg.get("tasks"), dict) else {}
+        progress_map = user_status.get("progress") if isinstance(user_status.get("progress"), dict) else {}
+
+        primary_task = ""
+        task_target = 0
+        task_progress = 0.0
+        task_app_id = str(app_info.get("id") or "").strip()
+        for tname in self.SUPPORTED_TASKS:
+            if isinstance(tasks_map.get(tname), dict):
+                td = tasks_map[tname]
+                primary_task = tname
+                task_target = int(td.get("target") or 0)
+                if not task_app_id:
+                    apps_list = td.get("applications")
+                    if isinstance(apps_list, list) and apps_list and isinstance(apps_list[0], dict):
+                        task_app_id = str(apps_list[0].get("id") or "").strip()
+                p_entry = progress_map.get(tname)
+                if isinstance(p_entry, dict) and p_entry.get("value") is not None:
+                    try:
+                        task_progress = max(0.0, float(p_entry.get("value") or 0.0))
+                    except Exception:
+                        task_progress = 0.0
+                break
+        if not primary_task and tasks_map:
+            first_key = next(iter(tasks_map.keys()), "")
+            primary_task = str(first_key)
+            td = tasks_map.get(first_key) if isinstance(tasks_map.get(first_key), dict) else {}
+            task_target = int(td.get("target") or 0)
+
+        # Fallback for config v1 streamProgressSeconds
+        if task_progress <= 0 and user_status.get("stream_progress_seconds"):
+            try:
+                task_progress = max(0.0, float(user_status.get("stream_progress_seconds") or 0.0))
+            except Exception:
+                pass
+
+        # Rewards extraction
+        rewards_cfg = cfg.get("rewards_config") if isinstance(cfg.get("rewards_config"), dict) else (
+            cfg.get("rewardsConfig") if isinstance(cfg.get("rewardsConfig"), dict) else {}
+        )
+        rewards_list = rewards_cfg.get("rewards") if isinstance(rewards_cfg.get("rewards"), list) else []
+        orb_amount = 0
+        reward_name = ""
+        reward_type = 0
+        reward_asset = ""
+        reward_desc = ""
+        for rw in rewards_list:
+            if not isinstance(rw, dict):
+                continue
+            rtype = int(rw.get("type") or 0)
+            rqty = int(rw.get("orb_quantity") or rw.get("quantity") or 0)
+            r_msgs = rw.get("messages") if isinstance(rw.get("messages"), dict) else {}
+            if rtype == 4 or rw.get("orb_quantity"):
+                reward_type = 4
+                orb_amount = max(orb_amount, rqty)
+                if not reward_name:
+                    reward_name = f"Claim {orb_amount:,} Orbs" if orb_amount > 0 else str(r_msgs.get("name") or "Discord Orbs")
+                if not reward_desc:
+                    reward_desc = str(r_msgs.get("name_with_article") or r_msgs.get("name") or "")
+            elif not reward_name:
+                reward_type = rtype
+                reward_name = str(r_msgs.get("name") or "Quest Reward")
+                reward_desc = str(r_msgs.get("name_with_article") or "")
+                rw_asset = rw.get("asset") or assets.get("reward_image") or ""
+                reward_asset = self._asset_url(qid, rw_asset)
+
+        if orb_amount > 0 and not reward_asset:
+            reward_asset = "/assets/orb.svg"
+        if not reward_asset:
+            reward_asset = self._asset_url(qid, assets.get("game_tile") or assets.get("hero") or "")
+
+        expires_raw = cfg.get("expires_at") or cfg.get("expiresAt") or ""
+        expires_ts = self._parse_iso_ts(expires_raw)
+        expired = bool(expires_ts > 0 and expires_ts <= now_ts)
+
+        enrolled_raw = user_status.get("enrolled_at") or user_status.get("enrolledAt") or ""
+        completed_raw = user_status.get("completed_at") or user_status.get("completedAt") or ""
+        claimed_raw = user_status.get("claimed_at") or user_status.get("claimedAt") or ""
+
+        enrolled = bool(enrolled_raw)
+        completed = bool(completed_raw) or (task_target > 0 and task_progress >= task_target)
+        claimed = bool(claimed_raw)
+
+        quest_name = str(msgs.get("quest_name") or msgs.get("questName") or app_info.get("name") or "Discord Quest")
+        game_title = str(msgs.get("game_title") or msgs.get("gameTitle") or app_info.get("name") or quest_name)
+        publisher = str(msgs.get("game_publisher") or msgs.get("gamePublisher") or "Discord Partner")
+        subtitle = str(
+            msgs.get("reward_description")
+            or msgs.get("task_description")
+            or reward_desc
+            or ""
+        )
+        if not subtitle and primary_task:
+            mins = max(1, round(task_target / 60)) if task_target >= 60 else task_target
+            unit = "min" if task_target >= 60 else "sec"
+            if primary_task in ("WATCH_VIDEO", "WATCH_VIDEO_ON_MOBILE"):
+                subtitle = f"Watch the video for {mins} {unit} to earn your reward."
+            elif primary_task == "PLAY_ON_DESKTOP":
+                subtitle = f"Play {game_title} for {mins} {unit} with Discord Desktop open."
+            elif primary_task == "STREAM_ON_DESKTOP":
+                subtitle = f"Stream {game_title} in a voice channel for {mins} {unit} with 1+ viewer."
+            elif primary_task == "PLAY_ACTIVITY":
+                subtitle = f"Play the {game_title} activity for {mins} {unit}."
+
+        hero_url = (
+            self._asset_url(qid, assets.get("hero"))
+            or self._asset_url(qid, assets.get("quest_bar_hero"))
+            or self._asset_url(qid, assets.get("game_tile_dark"))
+            or self._asset_url(qid, assets.get("game_tile_light"))
+            or self._asset_url(qid, assets.get("game_tile"))
+        )
+        logo_url = (
+            self._asset_url(qid, assets.get("logotype_dark"))
+            or self._asset_url(qid, assets.get("logotype_light"))
+            or self._asset_url(qid, assets.get("logotype"))
+        )
+        colors = cfg.get("colors") if isinstance(cfg.get("colors"), dict) else {}
+        primary_color = str(colors.get("primary") or "#5865f2")
+        secondary_color = str(colors.get("secondary") or "#10b981")
+
+        # Short expiry label (MM/DD) and claimed label (MM/DD/YY)
+        ends_label = ""
+        if expires_ts > 0:
+            t_struct = time.localtime(expires_ts)
+            ends_label = f"{t_struct.tm_mon}/{t_struct.tm_mday}"
+        claimed_label = ""
+        claimed_ts = self._parse_iso_ts(claimed_raw)
+        if claimed_ts > 0:
+            ct = time.localtime(claimed_ts)
+            claimed_label = f"{ct.tm_mon}/{ct.tm_mday}/{str(ct.tm_year)[-2:]}"
+
+        return {
+            "id": qid,
+            "name": quest_name,
+            "game_title": game_title,
+            "publisher": publisher,
+            "subtitle": subtitle,
+            "task_type": primary_task,
+            "supported": primary_task in self.SUPPORTED_TASKS,
+            "application_id": task_app_id,
+            "target_seconds": task_target,
+            "progress_seconds": min(float(task_target) if task_target > 0 else task_progress, task_progress),
+            "enrolled": enrolled,
+            "enrolled_at": str(enrolled_raw),
+            "completed": completed,
+            "completed_at": str(completed_raw),
+            "claimed": claimed,
+            "claimed_at": str(claimed_raw),
+            "expired": expired,
+            "expires_at": str(expires_raw),
+            "expires_ts": expires_ts,
+            "ends_label": ends_label,
+            "claimed_label": claimed_label,
+            "reward_type": reward_type,
+            "reward_name": reward_name or "Quest Reward",
+            "reward_asset": reward_asset,
+            "orb_amount": orb_amount,
+            "hero_url": hero_url,
+            "logo_url": logo_url,
+            "primary_color": primary_color,
+            "secondary_color": secondary_color,
+            "featured": bool(q.get("preview") or False),
+            "cta_url": str(cfg.get("cta_config", {}).get("link") or "") if isinstance(cfg.get("cta_config"), dict) else "",
+        }
+
+    def get_active_job(self) -> dict[str, Any] | None:
+        with self._lock:
+            return dict(self._active_job) if self._active_job else None
+
+    def get_quests(self, force: bool = False) -> dict[str, Any]:
+        sess = self.creds.read_session()
+        tok = (sess.get("token") or "").strip()
+        cookie = (sess.get("cookie") or "").strip()
+
+        if not tok:
+            return {
+                "ok": True,
+                "has_token": False,
+                "token_invalid": False,
+                "error": "",
+                "orb_balance": None,
+                "quests": [],
+                "counts": {"available": 0, "enrolled": 0, "claimed": 0, "total": 0},
+                "active_job": self.get_active_job(),
+                "synced_at": int(time.time()),
+            }
+
+        now = time.time()
+        with self._lock:
+            if not force and self._cached_payload is not None and (now - self._cached_ts) < 25.0:
+                out = dict(self._cached_payload)
+                out["active_job"] = self.get_active_job()
+                return out
+
+        headers = self._build_headers(tok, cookie=cookie)
+        status, raw, _ = RATE_LIMITER.request_bytes(
+            self.QUESTS_ME_URL,
+            method="GET",
+            headers=headers,
+            token=tok,
+            timeout=15,
+        )
+        detail = ""
+        parsed: dict[str, Any] = {}
+        try:
+            obj = json.loads(raw.decode("utf-8", errors="replace")) if raw else {}
+            if isinstance(obj, dict):
+                parsed = obj
+                detail = str(obj.get("message") or "").strip()
+        except Exception:
+            pass
+
+        if not (200 <= status < 300):
+            err_msg = _friendly_discord_error(status, "Quests", detail)
+            return {
+                "ok": False,
+                "has_token": True,
+                "token_invalid": (status == 401),
+                "rate_limited": (status == 429),
+                "http_status": status,
+                "error": err_msg,
+                "orb_balance": self.orb_void._cached_balance,
+                "quests": [],
+                "counts": {"available": 0, "enrolled": 0, "claimed": 0, "total": 0},
+                "active_job": self.get_active_job(),
+                "synced_at": int(time.time()),
+            }
+
+        raw_list = parsed.get("quests") if isinstance(parsed.get("quests"), list) else []
+        premium_type = self._fetch_premium_type(tok, cookie, force=force)
+        has_nitro_boost = (premium_type == 2)
+        orb_mult = 1.2 if has_nitro_boost else 1.0
+        now_ts = time.time()
+        quests_out: list[dict[str, Any]] = []
+        raw_map: dict[str, dict[str, Any]] = {}
+        for item in raw_list:
+            if not isinstance(item, dict):
+                continue
+            norm = self._normalize_quest(item, now_ts)
+            if not norm:
+                continue
+            # Keep active/enrolled/claimed; drop expired unclaimed quests
+            if norm["expired"] and not norm["claimed"]:
+                continue
+            base_orbs = int(norm.get("orb_amount") or 0)
+            norm["base_orb_amount"] = base_orbs
+            norm["nitro_bonus"] = bool(has_nitro_boost and base_orbs > 0)
+            if has_nitro_boost and base_orbs > 0:
+                boosted = int(round(base_orbs * orb_mult))
+                norm["orb_amount"] = boosted
+                norm["reward_name"] = f"{boosted:,} Orbs" if norm["claimed"] else f"Claim {boosted:,} Orbs"
+            elif base_orbs > 0 and norm["claimed"]:
+                norm["reward_name"] = f"{base_orbs:,} Orbs"
+            raw_map[norm["id"]] = item
+            quests_out.append(norm)
+
+        # Fetch orb balance softly using existing cached helper
+        orb_bal = self.orb_void._cached_balance
+        if orb_bal is None or force:
+            try:
+                bal_res = self.orb_void._fetch_balance(tok, cookie, force=force)
+                if bal_res.get("ok"):
+                    orb_bal = bal_res.get("balance")
+            except Exception:
+                pass
+
+        total_completed = self._fetch_total_completed_badge(tok, cookie, force=force)
+
+        counts = {
+            "available": sum(1 for x in quests_out if not x["claimed"] and not x["expired"]),
+            "enrolled": sum(1 for x in quests_out if x["enrolled"] and not x["completed"] and not x["claimed"] and not x["expired"]),
+            "claimed": sum(1 for x in quests_out if x["claimed"]),
+            "total": len(quests_out),
+        }
+
+        # Keep active_job progress in sync with live Discord /quests/@me response
+        with self._lock:
+            if self._active_job:
+                aj_id = str(self._active_job.get("quest_id") or "")
+                matched = next((x for x in quests_out if x["id"] == aj_id), None)
+                if matched:
+                    live_prog = float(matched.get("progress_seconds") or 0.0)
+                    prev_prog = float(self._active_job.get("progress") or 0.0)
+                    self._active_job["progress"] = max(prev_prog, live_prog)
+                    tgt = int(matched.get("target_seconds") or self._active_job.get("target") or 0)
+                    self._active_job["target"] = tgt
+                    if matched.get("completed") or matched.get("claimed"):
+                        if self._active_job.get("running") and self._active_job.get("task_type") == "PLAY_ON_DESKTOP":
+                            try:
+                                self.games.stop()
+                            except Exception:
+                                pass
+                        self._active_job["running"] = False
+                        self._active_job["progress"] = float(tgt) if tgt > 0 else live_prog
+                        self._active_job["status_text"] = "Completed! Ready to claim reward."
+                    elif self._active_job.get("task_type") == "PLAY_ON_DESKTOP" and self._active_job.get("running"):
+                        pct_live = int(round((self._active_job["progress"] / max(1, tgt)) * 100)) if tgt > 0 else 0
+                        self._active_job["status_text"] = (
+                            f"Desktop Stand-In active · {int(self._active_job['progress'])}/{tgt}s ({pct_live}%) synced from Discord"
+                        )
+
+        payload = {
+            "ok": True,
+            "has_token": True,
+            "token_invalid": False,
+            "rate_limited": False,
+            "error": "",
+            "orb_balance": orb_bal,
+            "total_quests_completed": total_completed,
+            "has_nitro_boost": has_nitro_boost,
+            "orb_multiplier": orb_mult,
+            "quests": quests_out,
+            "counts": counts,
+            "active_job": self.get_active_job(),
+            "synced_at": int(time.time()),
+        }
+        with self._lock:
+            self._raw_quests = raw_map
+            self._cached_payload = dict(payload)
+            self._cached_ts = time.time()
+        return payload
+
+    def enroll_quest(
+        self,
+        quest_id: str,
+        captcha_key: str = "",
+        captcha_rqtoken: str = "",
+    ) -> dict[str, Any]:
+        qid = str(quest_id or "").strip()
+        if not qid:
+            return {"ok": False, "error": "quest_id is required."}
+        sess = self.creds.read_session()
+        tok = (sess.get("token") or "").strip()
+        cookie = (sess.get("cookie") or "").strip()
+        if not tok:
+            return {"ok": False, "has_token": False, "error": "Main Discord token is required."}
+
+        url = f"https://discord.com/api/v9/quests/{qid}/enroll"
+        headers = self._build_headers(tok, cookie=cookie, with_json=True)
+        if captcha_key:
+            headers["x-captcha-key"] = captcha_key
+        if captcha_rqtoken:
+            headers["x-captcha-rqtoken"] = captcha_rqtoken
+        payload = {"location": 11, "is_targeted": False, "metadata_raw": None}
+        status, raw, _ = RATE_LIMITER.request_bytes(
+            url,
+            method="POST",
+            headers=headers,
+            data=json.dumps(payload).encode("utf-8"),
+            token=tok,
+            timeout=15,
+        )
+        parsed: dict[str, Any] = {}
+        detail = ""
+        try:
+            obj = json.loads(raw.decode("utf-8", errors="replace")) if raw else {}
+            if isinstance(obj, dict):
+                parsed = obj
+                detail = str(obj.get("message") or "").strip()
+        except Exception:
+            pass
+
+        if 200 <= status < 300:
+            self.bus.emit_log("quests", "ok", "quests", f"Accepted quest {qid}")
+            self.invalidate_cache()
+            res = self.get_quests(force=True)
+            res["message"] = "Quest accepted! Ready to start."
+            return res
+
+        if parsed.get("captcha_key") or parsed.get("captcha_sitekey"):
+            return {
+                "ok": False,
+                "captcha_required": True,
+                "captcha_sitekey": str(parsed.get("captcha_sitekey") or ""),
+                "captcha_rqdata": str(parsed.get("captcha_rqdata") or ""),
+                "captcha_rqtoken": str(parsed.get("captcha_rqtoken") or ""),
+                "error": "Complete the captcha popup to accept this quest.",
+            }
+        err_msg = _friendly_discord_error(status, "Accept quest", detail)
+        self.bus.emit_log("quests", "error", "quests", f"Accept quest failed: {err_msg}")
+        return {"ok": False, "has_token": True, "token_invalid": (status == 401), "error": err_msg}
+
+    def claim_reward(
+        self,
+        quest_id: str,
+        captcha_key: str = "",
+        captcha_rqtoken: str = "",
+    ) -> dict[str, Any]:
+        qid = str(quest_id or "").strip()
+        if not qid:
+            return {"ok": False, "error": "quest_id is required."}
+        sess = self.creds.read_session()
+        tok = (sess.get("token") or "").strip()
+        cookie = (sess.get("cookie") or "").strip()
+        if not tok:
+            return {"ok": False, "has_token": False, "error": "Main Discord token is required."}
+
+        url = f"https://discord.com/api/v9/quests/{qid}/claim-reward"
+        headers = self._build_headers(tok, cookie=cookie, with_json=True)
+        if captcha_key:
+            headers["x-captcha-key"] = captcha_key
+        if captcha_rqtoken:
+            headers["x-captcha-rqtoken"] = captcha_rqtoken
+        payload = {"platform": 0, "location": 11, "is_targeted": False, "metadata_raw": None}
+        status, raw, _ = RATE_LIMITER.request_bytes(
+            url,
+            method="POST",
+            headers=headers,
+            data=json.dumps(payload).encode("utf-8"),
+            token=tok,
+            timeout=15,
+        )
+        parsed: dict[str, Any] = {}
+        detail = ""
+        try:
+            obj = json.loads(raw.decode("utf-8", errors="replace")) if raw else {}
+            if isinstance(obj, dict):
+                parsed = obj
+                detail = str(obj.get("message") or "").strip()
+        except Exception:
+            pass
+
+        if 200 <= status < 300:
+            self.bus.emit_log("quests", "ok", "quests", f"Claimed reward for quest {qid}")
+            self.invalidate_cache()
+            self.orb_void.invalidate_cache(clear_history=False)
+            res = self.get_quests(force=True)
+            res["message"] = "Quest reward claimed!"
+            return res
+
+        if parsed.get("captcha_key") or parsed.get("captcha_sitekey"):
+            return {
+                "ok": False,
+                "captcha_required": True,
+                "captcha_sitekey": str(parsed.get("captcha_sitekey") or ""),
+                "captcha_rqdata": str(parsed.get("captcha_rqdata") or ""),
+                "captcha_rqtoken": str(parsed.get("captcha_rqtoken") or ""),
+                "error": "Complete the captcha popup to claim this reward.",
+            }
+        err_msg = _friendly_discord_error(status, "Claim reward", detail)
+        return {"ok": False, "has_token": True, "token_invalid": (status == 401), "error": err_msg}
+
+    def stop_active(self) -> dict[str, Any]:
+        self._stop_event.set()
+        with self._lock:
+            job = self._active_job
+            if job and job.get("task_type") == "PLAY_ON_DESKTOP":
+                try:
+                    self.games.stop()
+                except Exception:
+                    pass
+            if job:
+                job["running"] = False
+                job["status_text"] = "Stopped by user."
+        self.bus.emit_log("quests", "info", "quests", "Stopped active quest runner.")
+        return {"ok": True, "message": "Quest runner stopped.", "active_job": self.get_active_job()}
+
+    def start_quest(self, quest_id: str, channel_id: str = "") -> dict[str, Any]:
+        import random
+
+        qid = str(quest_id or "").strip()
+        if not qid:
+            return {"ok": False, "error": "quest_id is required."}
+
+        data = self.get_quests(force=False)
+        if not data.get("has_token"):
+            return {"ok": False, "error": "Main Discord token is required."}
+        quest = next((x for x in (data.get("quests") or []) if x["id"] == qid), None)
+        if not quest:
+            data = self.get_quests(force=True)
+            quest = next((x for x in (data.get("quests") or []) if x["id"] == qid), None)
+        if not quest:
+            return {"ok": False, "error": "Quest not found. Refresh quests and try again."}
+        if not quest["enrolled"]:
+            return {"ok": False, "error": "Accept this quest first before starting."}
+        if quest["completed"] or quest["claimed"]:
+            return {"ok": False, "error": "This quest is already completed."}
+
+        task_type = str(quest["task_type"] or "")
+        target = int(quest["target_seconds"] or 0)
+        done = float(quest["progress_seconds"] or 0.0)
+        app_id = str(quest.get("application_id") or "").strip()
+
+        # Stop any prior worker cleanly
+        with self._lock:
+            if self._worker_thread and self._worker_thread.is_alive():
+                return {"ok": False, "error": "Another quest is currently running. Stop it first."}
+
+        # Real-client Stand-In path for PLAY_ON_DESKTOP (uses native Discord Desktop detection)
+        if task_type == "PLAY_ON_DESKTOP":
+            if not app_id:
+                return {"ok": False, "error": "Quest is missing an application_id for Desktop Stand-In launch."}
+            hours_needed = max(0.05, ((max(60.0, target - done)) + 60.0) / 3600.0)
+            res = self.games.start_standins([app_id], hours=round(hours_needed, 2))
+            if not res.get("ok"):
+                return {"ok": False, "error": res.get("error") or "Failed to launch Desktop Stand-In."}
+            with self._lock:
+                self._active_job = {
+                    "quest_id": qid,
+                    "quest_name": quest["name"],
+                    "task_type": task_type,
+                    "running": True,
+                    "progress": done,
+                    "target": target,
+                    "status_text": "Desktop Stand-In active. Keep Discord Desktop open to count real progress.",
+                    "started_at": int(time.time()),
+                }
+            self.bus.emit_log("quests", "ok", "quests", f"Launched Desktop Stand-In for {quest['name']} ({app_id})")
+            return {"ok": True, "mode": "standin", "message": "Launched harmless Desktop Stand-In. Keep Discord Desktop open!", "active_job": self.get_active_job()}
+
+        if task_type == "STREAM_ON_DESKTOP":
+            return {
+                "ok": False,
+                "manual_required": True,
+                "error": "STREAM_ON_DESKTOP must be run in Discord Desktop: join a voice channel with 1+ viewer and stream any window while Discord detects the game.",
+            }
+
+        if task_type == "ACHIEVEMENT_IN_ACTIVITY":
+            return {
+                "ok": False,
+                "manual_required": True,
+                "error": "Open this quest in Discord Desktop/Web, click Launch Quest, and complete the quick in-activity step to unlock your reward.",
+            }
+
+        if task_type not in ("WATCH_VIDEO", "WATCH_VIDEO_ON_MOBILE", "PLAY_ACTIVITY"):
+            return {
+                "ok": False,
+                "manual_required": True,
+                "error": f"This quest type ({task_type.replace('_', ' ')}) must be completed directly in Discord Desktop/Web.",
+            }
+
+        sess = self.creds.read_session()
+        tok = (sess.get("token") or "").strip()
+        cookie = (sess.get("cookie") or "").strip()
+        ch_id = str(channel_id or sess.get("last_channel_id") or "").strip()
+        if task_type == "PLAY_ACTIVITY" and not ch_id:
+            return {"ok": False, "error": "Select a voice channel in Streaming Studio (or enter a Channel ID) for PLAY_ACTIVITY heartbeats."}
+
+        self._stop_event.clear()
+        job_state = {
+            "quest_id": qid,
+            "quest_name": quest["name"],
+            "task_type": task_type,
+            "running": True,
+            "progress": done,
+            "target": target,
+            "status_text": "Starting safe paced runner...",
+            "started_at": int(time.time()),
+        }
+        with self._lock:
+            self._active_job = job_state
+
+        def _worker() -> None:
+            current = done
+            headers = self._build_headers(tok, cookie=cookie, with_json=True)
+            try:
+                if task_type in ("WATCH_VIDEO", "WATCH_VIDEO_ON_MOBILE"):
+                    url = f"https://discord.com/api/v9/quests/{qid}/video-progress"
+                    self.bus.emit_log("quests", "info", "quests", f"Started paced video watcher for {quest['name']} ({int(current)}/{target}s)")
+                    while not self._stop_event.is_set() and current < target:
+                        step = random.uniform(5.2, 7.8)
+                        remaining = max(0.0, target - current)
+                        wait_sec = min(step, remaining)
+                        with self._lock:
+                            if self._active_job:
+                                self._active_job["progress"] = current
+                                self._active_job["status_text"] = f"Watching safely... {int(current)}/{target}s (next ping in {wait_sec:.1f}s)"
+                        if self._stop_event.wait(wait_sec):
+                            break
+                        next_ts = min(float(target), current + wait_sec + random.uniform(0.0, 0.35))
+                        status, raw, _ = RATE_LIMITER.request_bytes(
+                            url,
+                            method="POST",
+                            headers=headers,
+                            data=json.dumps({"timestamp": round(next_ts, 3)}).encode("utf-8"),
+                            token=tok,
+                            timeout=12,
+                        )
+                        if 200 <= status < 300:
+                            current = min(float(target), next_ts)
+                            completed_now = False
+                            try:
+                                body_obj = json.loads(raw.decode("utf-8", errors="replace")) if raw else {}
+                                completed_now = bool(body_obj.get("completed_at"))
+                            except Exception:
+                                pass
+                            with self._lock:
+                                if self._active_job:
+                                    self._active_job["progress"] = current
+                                    self._active_job["status_text"] = f"Synced {int(current)}/{target}s"
+                            if completed_now or current >= target:
+                                break
+                        elif status == 429:
+                            self._stop_event.wait(10.0)
+                        elif status == 401:
+                            with self._lock:
+                                if self._active_job:
+                                    self._active_job["status_text"] = "Token expired (HTTP 401)."
+                            break
+                        else:
+                            with self._lock:
+                                if self._active_job:
+                                    self._active_job["status_text"] = f"HTTP {status} from video-progress"
+                            self._stop_event.wait(6.0)
+
+                    if not self._stop_event.is_set() and current >= target:
+                        self.bus.emit_log("quests", "ok", "quests", f"Completed video quest: {quest['name']}!")
+                        with self._lock:
+                            if self._active_job:
+                                self._active_job["progress"] = float(target)
+                                self._active_job["status_text"] = "Completed! Refresh to claim reward."
+                else:
+                    # PLAY_ACTIVITY safe 20s heartbeat loop
+                    url = f"https://discord.com/api/v9/quests/{qid}/heartbeat"
+                    stream_key = f"call:{ch_id}:1"
+                    self.bus.emit_log("quests", "info", "quests", f"Started PLAY_ACTIVITY heartbeat for {quest['name']}")
+                    while not self._stop_event.is_set():
+                        status, raw, _ = RATE_LIMITER.request_bytes(
+                            url,
+                            method="POST",
+                            headers=headers,
+                            data=json.dumps({"stream_key": stream_key, "terminal": False}).encode("utf-8"),
+                            token=tok,
+                            timeout=12,
+                        )
+                        if 200 <= status < 300:
+                            try:
+                                body_obj = json.loads(raw.decode("utf-8", errors="replace")) if raw else {}
+                                prog_obj = (body_obj.get("progress") or {}).get("PLAY_ACTIVITY") or {}
+                                current = float(prog_obj.get("value") or current)
+                            except Exception:
+                                pass
+                            with self._lock:
+                                if self._active_job:
+                                    self._active_job["progress"] = current
+                                    self._active_job["status_text"] = f"Activity heartbeat ok: {int(current)}/{target}s"
+                            if target > 0 and current >= target:
+                                RATE_LIMITER.request_bytes(
+                                    url,
+                                    method="POST",
+                                    headers=headers,
+                                    data=json.dumps({"stream_key": stream_key, "terminal": True}).encode("utf-8"),
+                                    token=tok,
+                                    timeout=12,
+                                )
+                                self.bus.emit_log("quests", "ok", "quests", f"Completed activity quest: {quest['name']}!")
+                                with self._lock:
+                                    if self._active_job:
+                                        self._active_job["status_text"] = "Completed! Refresh to claim reward."
+                                break
+                        elif status == 401:
+                            with self._lock:
+                                if self._active_job:
+                                    self._active_job["status_text"] = "Token expired (HTTP 401)."
+                            break
+                        if self._stop_event.wait(20.0):
+                            break
+            finally:
+                with self._lock:
+                    if self._active_job and self._active_job.get("quest_id") == qid:
+                        self._active_job["running"] = False
+                self.invalidate_cache()
+
+        t = threading.Thread(target=_worker, name=f"quest-{qid}", daemon=True)
+        with self._lock:
+            self._worker_thread = t
+        t.start()
+        return {"ok": True, "mode": "worker", "message": f"Started safe finisher for {quest['name']}.", "active_job": self.get_active_job()}

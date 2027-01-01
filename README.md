@@ -5,7 +5,7 @@
 **All-in-one desktop control center & pure Python CLI engine for Discord profile badges**
 
 <p align="center">
-  <a href="https://discord.gg/JaBugGHQ4m"><img src="https://img.shields.io/badge/Discord-Join%20Support-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord Support" /></a>
+  <a href="https://discord.gg/rRsZZNzaqh"><img src="https://img.shields.io/badge/Discord-Join%20Support-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord Support" /></a>
   <a href="https://youtu.be/d7OfBuXf0HQ"><img src="https://img.shields.io/badge/YouTube-Full%20Walkthrough-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube Walkthrough" /></a>
   <a href="docs/README.md"><img src="https://img.shields.io/badge/Full-Documentation-10b981?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Documentation" /></a>
   <a href="https://python.org"><img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python Version" /></a>
@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  Track, explore, and level up your <b>Game Time</b>, <b>Game Variety</b>, and <b>Streaming</b> badges through either the full <b>Desktop App</b> or standalone <b>Terminal Scripts</b> powered by Discord's telemetry endpoint (<code>/api/v9/science</code>) and Voice Gateway v8 + DAVE E2EE protocol.
+  Track, explore, and level up your <b>Game Time</b>, <b>Game Variety</b>, <b>Streaming</b>, and <b>Orb Void</b> badges, and complete <b>Discord Quests</b> safely through either the full <b>Desktop App</b> or standalone <b>Terminal Scripts</b> powered by Discord's telemetry endpoint (<code>/api/v9/science</code>) and Voice Gateway v8 + DAVE E2EE protocol.
 </p>
 
 *Python 3.10+ • Desktop App & CLI Launcher (`main.py`) • Shared `session.json` state*
@@ -47,7 +47,6 @@
   - [Step 2: Cloudflare Clearance Cookie (`cf_clearance`)](#step-2-cloudflare-clearance-cookie-cf_clearance)
 - [Badges Supported & Tiers](#badges-supported--tiers)
 - [Project Structure](#project-structure)
-- [How It Works](#how-it-works)
 - [24/7 AFK Cloud Hosting](#247-afk-cloud-hosting)
 - [Trust & Account Risk Disclosure](#trust--account-risk-disclosure)
 - [License & Attribution](#license--attribution)
@@ -56,15 +55,24 @@
 
 ## Quick Start (`launch_app.bat` / `main.py`)
 
-### 1. Install Requirements
-Make sure **Python 3.10+** is installed:
+### 1. Check or Install Python 3.10+
+Open a terminal (`cmd` / PowerShell / Terminal) and check if Python is installed:
 ```bash
 python --version
+```
+If it says *"python is not recognized"* or shows a version older than **3.10**:
+- **Windows:** Download Python from **[python.org/downloads](https://www.python.org/downloads/)** (or run `winget install Python.Python.3.12`). **Important:** check **"Add python.exe to PATH"** at the bottom of the installer before clicking *Install Now*, then reopen your terminal.
+- **macOS:** `brew install python` (or install from [python.org/downloads](https://www.python.org/downloads/)).
+- **Linux (Ubuntu/Debian):** `sudo apt update && sudo apt install -y python3 python3-pip`
+
+### 2. Install Requirements
+Inside the project folder, run:
+```bash
 pip install -r requirements.txt
 ```
 *(Installs `cryptography` for AES-256-GCM transport encryption and `dave.py` for Discord DAVE E2EE. **FFmpeg** on `PATH` is optional and only needed for real video playback in Streaming Studio.)*
 
-### 2. Launch the Menu
+### 3. Launch the Menu
 - **Windows (easiest):** Double-click **`launch_app.bat`** (auto-checks dependencies and launches `main.py`).
 - **Any OS:** Run **`python main.py`**.
 
@@ -99,36 +107,47 @@ Choosing **`[1] App`** (or pressing `ENTER`) automatically starts the local back
 
 ### Sidebar Sections
 ### **Dashboard (`WORKSPACE`)**
-![Discord Badge Studio Streaming Studio](https://media.discordapp.net/attachments/1403540020736032790/1587866990930821312/image.png?ex=6b367fdf&is=6b352e5f&hm=3eb5b61df5bac20a593f5aa86c48f0d9f953be2ca5976d9870286682ecf8a92a&format=webp&quality=lossless&width=1536&height=823)
+![Discord Badge Studio Dashboard](https://media.discordapp.net/attachments/1403540020736032790/1588273357177098405/image.png?ex=6b37fa55&is=6b36a8d5&hm=ac4216d3eff841f38984ba1bce441ad31f41a9bacb147b78ecc307e02832ec6c&format=webp&quality=lossless&width=1536&height=821)
   - Real-time KPI cards: **Game Variety**, **Game Time**, **Streaming Hours**, and **Auth & Engine Readiness**.
   - **Badge Progression Breakdown:** Dual donut view separating **Live Profile (Discord API)** stats from **Claimed in This App** stats.
-  - **Active Workers**, **Daily Budget Used**, **Live Telemetry Activity Pulse** (Rate Guard, Science, Stream v8 status pills), embedded **Console**, and **Badge Stack**.
+  - **Discord Orb Balance Card** (`/assets/orb.svg`, live from `/virtual-currency/balance`), **Quests Completed Card** (`/assets/quest.png`, lifetime total from `badge_id: 14`), **Live Telemetry Activity Pulse**, embedded **Console**, and **Badge Stack**.
+  - **Top-Right Cylindrical Login Pill:** Shows **`Log In`** when signed out, or your circular **avatar + display name** when signed in with an account popover listing **Main (`MAIN`)** and **Alt Viewer (`ALT`)**, **Add/Replace Alt**, and **Log Out**.
 
 ### **Streaming Studio (`MAXIMIZER`)**
-![Discord Badge Studio Streaming Studio](https://media.discordapp.net/attachments/1403540020736032790/1587868306797236386/image.png?ex=6b368119&is=6b352f99&hm=121f9c9a10a0f0a03115062c3f87d71394e3e1534776008880a421527672bd87&format=webp&quality=lossless&width=1536&height=820)
+![Discord Badge Studio Streaming Studio](https://media.discordapp.net/attachments/1403540020736032790/1588273726988755076/image.png?ex=6b37faad&is=6b36a92d&hm=041162bebdeb3a7cf11ff012ad7b58992364573c1efb951c0745002d55fd7e89&format=webp&quality=lossless&width=1536&height=819)
   - Live 5-node signal path (**Gateway v9**, **Voice WS v8**, **Stream RTC v8**, **SFU & /science**, **Alt Watcher Rx**) with hover tooltips.
   - **Server & Voice Channel Explorer**, live counters (`Counted Hours`, `Wall Elapsed`, `Active Viewers`, `SFU Pixel Demand`), technical telemetry, **10h auto-flush** cycle timer, and automated **Alt Watcher (`OP 20`)**.
 
-- **Games Studio (`MAXIMIZER`)**
-  - Full 10-tier progress tracks for both **Game Time** and **Game Variety**.
-  - **Daily 24h Endpoint Mode:** `0.5h` × `48` titles (`24.00h/day`) + Windows Task Scheduler / Linux cron auto-schedule.
-  - **Desktop Stand-Ins Mode:** Runs harmless local executables one-by-one (`10m` pacing) while Discord Desktop (or Vesktop, Equibop, Legcord, ArmCord, WebCord, Phoenix) detects them natively.
-  - **Game Variety Booster & Fingerprint:** Claims unique titles (default `1h` per game) with a completion popup banner and generates a 32-char BLAKE2s executable fingerprint.
+### **Games Studio (`MAXIMIZER`)**
+![Discord Badge Studio Games Studio](https://media.discordapp.net/attachments/1403540020736032790/1588273863790428160/image.png?ex=6b37facd&is=6b36a94d&hm=84fc3257149c269b9eb48d6739e20f482db59f0af70b6c3a45dfca40b4273606&format=webp&quality=lossless)
+  - Neumorphism + liquid glass layout with dual animated 10-tier progress tracks for **Game Time** and **Game Variety**.
+  - Tab order: **1. Game Variety Booster & Fingerprint** (default), **2. Desktop Stand-Ins Mode** (smart binary ranking skips launcher executables in favor of real game binaries like `win64/marvel-win64-shipping.exe`), **3. Daily 24h Endpoint Mode** (`0.5h` × `48` = `24.00h/day` + OS auto-schedule).
+
+### **Orb Void (`MAXIMIZER`)** · [Full Guide](docs/orb-void.md)
+![Discord Badge Studio Orb Void](https://media.discordapp.net/attachments/1403540020736032790/1588275396548497568/image.png?ex=6b37fc3b&is=6b36aabb&hm=9b4877c2efe10e21ec5e338623a97d3b5e7f393013e846f1e5687d412f4e2a88&format=webp&quality=lossless&width=1536&height=818)
+  - *Note: Discord is currently rolling out **Orb Void** to **select accounts only** (`HTTP 403/404` indicates rollout-gated).*
+  - Live **Orb Balance**, **Orbs Thrown** (`badge_id: 23`), **10-tier liquid green badge track** (**Eclipse** `1` -> **Quasar** `500,000`), clear `to throw` vs `to earn` projection, preset chips, confirmation receipt modal, endpoint diagnostics, and session activity log.
+
+### **Quests (`MAXIMIZER`)** · [Full Guide](docs/quests.md)
+![Discord Badge Studio Quests](https://media.discordapp.net/attachments/1403540020736032790/1588282427946569749/image.png?ex=6b3802c7&is=6b36b147&hm=95ab3f1764cc23d1cc7bcdb5ef1504ec21999d7623c70e5a61e9f49d98794590&format=webp&quality=lossless)
+  - Discord-style Quests hub with **All Quests** (claimed quests listed at the bottom with claim date), **Active**, and **Claimed Quests** tabs, real CDN hero banners/logos, **Nitro 1.2x (+20%)** bonus pill (full Nitro `premium_type == 2` only), and **in-app hCaptcha popup** if Discord challenges accept/claim.
+  - Safer than DevTools webpack scripts: uses **harmless real-client Desktop Stand-Ins** for `PLAY_ON_DESKTOP` (native Discord Desktop detection) and **jittered real-time pacing** (`5.2s-7.8s` steps) for `WATCH_VIDEO` quests.
+
+### **Sign In with Discord Modal**
+![Discord Badge Studio Login Modal](https://media.discordapp.net/attachments/1403540020736032790/1588283298306592808/image.png?ex=6b380397&is=6b36b217&hm=b584b8b3f261ffef184ff2f16a48b16c6df65eb3519e5f2e4a44d9ef88fe28c3&format=webp&quality=lossless&width=1280&height=771)
+  - Accessible from the **top-right Login Pill** and **Configuration -> Connected Discord Accounts**.
+  - Supports **Main** & **Alt Viewer** slots, visible **hCaptcha** popup, **new login location email verification**, and smooth **2FA (TOTP)**. Passwords are never stored, and all supporting cookies/tokens are generated automatically inside the app after login.
+
 - **Live Console (`MAXIMIZER`)**
-  - Unified real-time SSE logs across Games, Voice v8, DAVE MLS, Alt Watcher, Science, Rate Guard, and Profile with category filters, search, copy, `.log` export, and clear.
+  - Unified real-time SSE logs across Games, Voice v8, DAVE MLS, Alt Watcher, Quests, Orb Void, Science, Rate Guard, and Profile with category filters, search, copy, `.log` export, and clear.
 - **Configuration (`MAXIMIZER`)**
-  - Preferences (`Mask Tokens in Console`, `Auto-Fetch Base Cookies`).
-  - **Discord Settings (Data & Privacy):** Live `/users/@me/consent` toggles for **Use data to improve Discord** and **Use data to personalize my Discord experience**. Both are automatically checked and enabled before Game Time, Game Variety, or Go Live starts.
-  - **Sign In with Discord (Recommended):** Dedicated **Email + Password + 2FA** login via `/api/v9/auth/login` with visible popup hCaptcha so the tool uses its own session token and never logs out your browser. Your password is never stored.
-  - **Session Credentials (`session.json`):** View/Hide toggles, per-field Save/Reset, `Validate` buttons, `Auto-Fetch Base` cookies, `Refresh Live` analytics token, and safe **Reset All Values** confirmation. Switching tokens automatically clears stale account-specific fields (`analytics_token`, `fetched_at`, `fingerprint`, guild/channel IDs).
+  - **Connected Discord Accounts** (`MAIN` & `ALT` cards with avatar, Replace, and Log Out), Preferences (`Mask Tokens in Console`, `Auto-Fetch Base Cookies`), **Discord Settings (Data & Privacy)** auto-consent toggles, and full **`session.json`** credential controls.
 - **Profile (`PROFILE & BADGES`)**
   - Inspect your own or any Discord User ID's banner, avatar, legacy username, mutuals, equipped badges, and tier progress bars.
 - **Badge Studio (`PROFILE & BADGES`)**
-  - Complete Discord badge library with animated emerald loading splash, live account sync banner, glowing metric pedestals (`Badges Availed`, `Tiers Unlocked`, `Claimable Unlocked`), pinned category rail, status filters, List/Grid toggle, sticky Detail Inspector, tier roadmaps, rarity estimates, and step-by-step claim guides.
-  - Counts the three mutually exclusive **HypeSquad Houses** as 1 combined claimable slot.
+  - Complete Discord badge library including all **10 Orb Void tiers** (`badge_id: 23`), animated emerald loading splash, live account sync banner, glowing metric pedestals, pinned category rail, List/Grid toggle, sticky Detail Inspector, tier roadmaps, rarity estimates, and step-by-step claim guides.
 - **HypeSquad (`PROFILE & BADGES`)**
-  - Displays **House of Bravery**, **House of Brilliance**, and **House of Balance** with current-house sync and **Leave House** action.
-  - *Note:* Discord currently returns `HTTP 405 Method Not Allowed` for joining/switching via `POST /api/v9/hypesquad/online`, while `DELETE` (leaving an existing house) remains active.
+  - Displays **House of Bravery**, **House of Brilliance**, and **House of Balance** with current-house sync and **Leave House** action. *(Note: Discord currently returns `HTTP 405 Method Not Allowed` for joining/switching via `POST /api/v9/hypesquad/online`, while `DELETE` remains active.)*
 - **Support & Hosting (`SUPPORT`)**
   - Minimal overview of 24/7 Cloud Hosting, Custom Plans, and Web Control Panel, plus ticket rules and official Discord & GitHub links.
 
@@ -265,6 +284,8 @@ Base cookies (`__dcfduid` and `__sdcfduid`) are fetched automatically and are su
 | **Game Time** | Cumulative hours spent playing detectable games | **5,000+ hours** | 10 progressive tiers (Casual -> Eternal) |
 | **Game Variety** | Count of unique detectable games launched | **100+ games** | 10 progressive tiers (Sampler -> Universalist) |
 | **Streaming** | Hours spent streaming video in voice channels | **5,000+ hours** | 10 progressive tiers (Newcomer -> Phenomenon) |
+| **Orb Void** *(select rollout)* | Discord Orbs permanently thrown into the Void | **500,000 Orbs** | 10 progressive tiers (Eclipse -> Quasar) |
+| **Quests** | Official Discord Quests completed (lifetime badge ID `14`) | **Unlimited** | Lifetime completion counter + Orb rewards (`1.2x` Nitro) |
 
 <details>
 <summary><b>View Streaming Badge Tiers (Click to expand)</b></summary>
@@ -314,13 +335,6 @@ Runtime files (`session.json`, `gametime_progress.json`, `stream_state.json`, `g
 
 ---
 
-## How It Works
-[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/sonuworks/discord-badge-studio?utm_source=readme&utm_medium=badge)
-
-![How it works](https://media.discordapp.net/attachments/1403540020736032790/1587883991770464306/Discord_Badge_Studio_Flowchart.png?ex=6b368fb5&is=6b353e35&hm=6139cea69ef456bed62336755976f3f1a3768564dff0200ec559ae67d1349fe3&format=webp&quality=lossless&width=1536&height=768)
-
----
-
 ## 24/7 AFK Cloud Hosting
 
 Running Discord Badge Studio locally is 100% free while your device is powered on. If you want non-stop 24/7 streaming and game hours without keeping your PC running:
@@ -329,7 +343,7 @@ Running Discord Badge Studio locally is 100% free while your device is powered o
 - **Enterprise 24/7 Uptime:** Dedicated instances with zero disconnects.
 - **Full Web Control Panel:** Start, stop, monitor, and track badge progress anytime.
 
-**[Join the Support Server](https://discord.gg/JaBugGHQ4m)** and open a ticket for custom hosting setup.
+**[Join the Support Server](https://discord.gg/rRsZZNzaqh)** and open a ticket for custom hosting setup.
 
 ---
 
@@ -361,7 +375,7 @@ Running Discord Badge Studio locally is 100% free while your device is powered o
 
 <div align="center">
 
-[![Discord Support](https://img.shields.io/badge/Discord-Join%20Support%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/JaBugGHQ4m)
+[![Discord Support](https://img.shields.io/badge/Discord-Join%20Support%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/rRsZZNzaqh)
 
 Released under the [MIT License](LICENSE).
 

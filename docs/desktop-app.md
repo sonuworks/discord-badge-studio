@@ -169,8 +169,7 @@ Manual editing, **View/Hide**, **Validate**, **Auto-Fetch Base**, **Refresh Live
 
 ## 9. HypeSquad (`PROFILE & BADGES`)
 
-![HypeSquad Houses View](https://media.discordapp.net/attachments/1403540020736032790/1588288963985014905/image.png?ex=6b3808dd&is=6b36b75d&hm=c5cbc5823cbc2a9b4161ef8a953ffade530bc65c4b8f7837c20cd57c835f16e2&format=webp&quality=lossless&width=1536&height=812)
-
+![HypeSquad Houses View](https://media.discordapp.net/attachments/1403540020736032790/1588288963985014905/image.png?ex=6b38b19d&is=6b37601d&hm=fdd10de89b304241a81f14cf367cebb269602a1a1371a7ceeae1e4d9391bfc6f&format=webp&quality=lossless&width=768&height=406)
 - Displays **House of Bravery**, **House of Brilliance**, and **House of Balance** with live current-house sync and **Leave House** action.
 - *Important:* See **[HypeSquad Issue (`HTTP 405`)](hypesquad-issue.md)** before clicking **Leave House**, as Discord currently blocks rejoining/switching via `POST /api/v9/hypesquad/online`.
 

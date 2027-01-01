@@ -40,6 +40,18 @@
     bsIntroShown: false,
     hypesquad: null,
     hsBusy: false,
+    orbVoid: null,
+    ovBusy: false,
+    ovPendingQty: 0,
+    questsData: null,
+    qTab: "available",
+    qSort: "suggested",
+    qFilter: "all",
+    qPollTimer: null,
+    authAccounts: { main: null, alt: null },
+    dcAuthSlot: "token",
+    dcAuthTicket: "",
+    dcAuthFingerprint: "",
     tokenInvalid: false,
     bsCategory: "all",
     bsStatus: "all",
@@ -110,6 +122,8 @@
     const labels = {
       dashboard: "Dashboard",
       games: "Games Studio",
+      "orb-void": "Orb Void",
+      quests: "Quests",
       stream: "Streaming Studio",
       profile: "Profile",
       badges: "Badge Studio",
@@ -119,9 +133,17 @@
       support: "Support & Hosting",
     };
     $("#topbarTitle").textContent = labels[viewName] || "Dashboard";
-    if (viewName === "games") {
+    if (viewName === "dashboard") {
+      loadDashboardOrbsAndQuests(false, "all");
+    } else if (viewName === "games") {
       loadSchedule();
       searchCatalog();
+    } else if (viewName === "orb-void") {
+      if (!state.orbVoid) loadOrbVoidStatus(false, "all");
+      else renderOrbVoidView();
+    } else if (viewName === "quests") {
+      if (!state.questsData) loadQuests(false);
+      else renderQuestsView();
     } else if (viewName === "badges") {
       if (!state.badgeStudio) loadBadgeStudio(false);
       else renderBadgeStudio();
@@ -175,7 +197,482 @@
     switchView("profile");
     showMyProfile();
   });
+  /* Dashboard Orb Balance & Quests Completed cards */
+  async function loadDashboardOrbsAndQuests(force = false, scope = "all") {
+    const orbBtn = $("#btnDashOrbRefresh");
+    const qBtn = $("#btnDashQuestRefresh");
+    const hasToken = Boolean(state.overview?.auth_summary?.has_token);
+    if (!hasToken) {
+      if ($("#dashOrbBalance")) $("#dashOrbBalance").textContent = "--";
+      if ($("#dashOrbMeta")) $("#dashOrbMeta").textContent = "Configure token in Settings";
+      if ($("#dashQuestsCompleted")) $("#dashQuestsCompleted").textContent = "--";
+      if ($("#dashQuestsMeta")) $("#dashQuestsMeta").textContent = "Configure token in Settings";
+      return;
+    }
+    if (scope === "all" || scope === "orb") {
+      if (orbBtn) { orbBtn.classList.add("is-spinning"); orbBtn.disabled = true; }
+      try {
+        const res = await api(`/api/orb-void/status?force=${force ? "1" : "0"}&scope=balance`);
+        if (res.balance !== null && res.balance !== undefined) {
+          if ($("#dashOrbBalance")) $("#dashOrbBalance").textContent = ovFmt(res.balance);
+          if ($("#dashOrbMeta")) $("#dashOrbMeta").textContent = "Live from /virtual-currency/balance";
+        } else {
+          if ($("#dashOrbBalance")) $("#dashOrbBalance").textContent = "--";
+          if ($("#dashOrbMeta")) $("#dashOrbMeta").textContent = res.balance_error || "Unavailable";
+        }
+      } catch {
+        if ($("#dashOrbMeta")) $("#dashOrbMeta").textContent = "Could not load balance";
+      } finally {
+        if (orbBtn) { orbBtn.classList.remove("is-spinning"); orbBtn.disabled = false; }
+      }
+    }
+    if (scope === "all" || scope === "quest") {
+      if (qBtn) { qBtn.classList.add("is-spinning"); qBtn.disabled = true; }
+      try {
+        const res = await api(`/api/quests?force=${force ? "1" : "0"}`);
+        if (res.ok) {
+          const lifetime = (res.total_quests_completed !== null && res.total_quests_completed !== undefined)
+            ? Number(res.total_quests_completed)
+            : Number(res.counts?.claimed || 0);
+          const avail = Number(res.counts?.available || 0);
+          const active = Number(res.counts?.enrolled || 0);
+          if ($("#dashQuestsCompleted")) $("#dashQuestsCompleted").textContent = ovFmt(lifetime);
+          if ($("#dashQuestsMeta")) $("#dashQuestsMeta").textContent = `${active} active · ${avail} available`;
+        } else {
+          if ($("#dashQuestsCompleted")) $("#dashQuestsCompleted").textContent = "--";
+          if ($("#dashQuestsMeta")) $("#dashQuestsMeta").textContent = res.error || "Unavailable";
+        }
+      } catch {
+        if ($("#dashQuestsMeta")) $("#dashQuestsMeta").textContent = "Could not load quests";
+      } finally {
+        if (qBtn) { qBtn.classList.remove("is-spinning"); qBtn.disabled = false; }
+      }
+    }
+  }
+
+  $("#btnDashOrbRefresh")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    loadDashboardOrbsAndQuests(true, "orb");
+  });
+  $("#btnDashQuestRefresh")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    loadDashboardOrbsAndQuests(true, "quest");
+  });
+  $("#dashOrbCard")?.addEventListener("click", () => switchView("orb-void"));
+  $("#dashQuestCard")?.addEventListener("click", () => switchView("quests"));
+
   $("#btnTopSettings").addEventListener("click", () => switchView("settings"));
+
+  /* Top-right Cylindrical Login Pill, Account Popover & Official Discord-Style Login Modal */
+  async function loadAuthAccounts(force = false) {
+    try {
+      const res = await api(`/api/auth/accounts?force=${force ? "1" : "0"}`);
+      if (res && res.ok) {
+        state.authAccounts = { main: res.main || null, alt: res.alt || null };
+        renderAuthPill();
+      }
+    } catch {
+      /* ignore transient fetch errors */
+    }
+  }
+
+  function renderAuthPill() {
+    const main = state.authAccounts?.main;
+    const alt = state.authAccounts?.alt;
+    const isMainOk = Boolean(main && main.logged_in);
+    const guestEl = $("#authPillGuest");
+    const userEl = $("#authPillUser");
+    const pillBtn = $("#btnTopAuthPill");
+
+    if (isMainOk) {
+      guestEl?.classList.add("hidden");
+      userEl?.classList.remove("hidden");
+      pillBtn?.classList.add("is-logged-in");
+      const av = $("#authPillAvatar");
+      if (av) {
+        av.src = main.avatar_url || "https://cdn.discordapp.com/embed/avatars/0.png";
+        av.alt = main.display_name || "User";
+      }
+      if ($("#authPillName")) $("#authPillName").textContent = main.display_name || main.username || "Account";
+    } else {
+      guestEl?.classList.remove("hidden");
+      userEl?.classList.add("hidden");
+      pillBtn?.classList.remove("is-logged-in");
+    }
+
+    const popList = $("#authPopList");
+    if (popList) {
+      const rows = [];
+      if (isMainOk) {
+        rows.push(`
+          <div class="auth-pop-acct">
+            <img src="${escapeHtml(main.avatar_url || "https://cdn.discordapp.com/embed/avatars/0.png")}" alt="" class="auth-pop-pfp" />
+            <div class="auth-pop-meta">
+              <div class="auth-pop-name-row">
+                <span class="auth-pop-name">${escapeHtml(main.display_name || "Main Account")}</span>
+                <span class="auth-role-badge is-main">MAIN</span>
+              </div>
+              <div class="auth-pop-handle">@${escapeHtml(main.username || main.id || "connected")}</div>
+            </div>
+          </div>
+        `);
+      }
+      if (alt && alt.logged_in) {
+        rows.push(`
+          <div class="auth-pop-acct is-alt">
+            <img src="${escapeHtml(alt.avatar_url || "https://cdn.discordapp.com/embed/avatars/1.png")}" alt="" class="auth-pop-pfp" />
+            <div class="auth-pop-meta">
+              <div class="auth-pop-name-row">
+                <span class="auth-pop-name">${escapeHtml(alt.display_name || "Alt Viewer")}</span>
+                <span class="auth-role-badge is-alt">ALT</span>
+              </div>
+              <div class="auth-pop-handle">@${escapeHtml(alt.username || alt.id || "connected")}</div>
+            </div>
+            <button class="auth-pop-logout-ic" type="button" data-auth-logout="alt" title="Log out Alt Viewer" aria-label="Log out Alt Viewer">
+              <svg class="ic" viewBox="0 0 24 24">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+            </button>
+          </div>
+        `);
+      }
+      popList.innerHTML = rows.join("");
+      popList.querySelectorAll("[data-auth-logout]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          performLogout(btn.dataset.authLogout || "alt");
+        });
+      });
+    }
+
+    const addAltText = $("#authPopAddAltText");
+    if (addAltText) {
+      addAltText.textContent = (alt && alt.logged_in) ? "Replace Alt Account" : "Add Alt Account";
+    }
+
+    // Mirror both accounts cleanly in Configuration -> Connected Discord Accounts
+    const cfgGrid = $("#cfgAccountsGrid");
+    if (cfgGrid) {
+      const renderSlotCard = (slotKey, slotName, badgeText, info, fallbackIdx) => {
+        const isMain = slotKey === "main";
+        const modalField = isMain ? "token" : "viewer_token";
+        if (info && info.logged_in) {
+          return `
+            <div class="cfg-acct-card ${isMain ? "is-main" : "is-alt"}">
+              <div class="cfg-acct-left">
+                <img src="${escapeHtml(info.avatar_url || `https://cdn.discordapp.com/embed/avatars/${fallbackIdx}.png`)}" alt="" class="cfg-acct-pfp" />
+                <div class="cfg-acct-meta">
+                  <div class="auth-pop-name-row">
+                    <span class="cfg-acct-name">${escapeHtml(info.display_name || slotName)}</span>
+                    <span class="auth-role-badge ${isMain ? "is-main" : "is-alt"}">${badgeText}</span>
+                  </div>
+                  <div class="auth-pop-handle">@${escapeHtml(info.username || info.id || "connected")}</div>
+                </div>
+              </div>
+              <div class="cfg-acct-actions">
+                <button class="btn-neuo cfg-acct-btn" type="button" data-cfg-login="${modalField}">Replace</button>
+                <button class="auth-pop-logout-ic" type="button" data-cfg-logout="${slotKey}" title="Log out ${slotName}" aria-label="Log out ${slotName}">
+                  <svg class="ic" viewBox="0 0 24 24">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="cfg-acct-card is-empty">
+            <div class="cfg-acct-left">
+              <div class="cfg-acct-empty-icon">
+                <svg class="ic" viewBox="0 0 24 24">
+                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              </div>
+              <div class="cfg-acct-meta">
+                <div class="auth-pop-name-row">
+                  <span class="cfg-acct-name">${slotName}</span>
+                  <span class="auth-role-badge ${isMain ? "is-main" : "is-alt"}">${badgeText}</span>
+                </div>
+                <div class="auth-pop-handle">${info && info.token_invalid ? "Token expired (HTTP 401)" : "Not signed in"}</div>
+              </div>
+            </div>
+            <div class="cfg-acct-actions">
+              <button class="btn-primary cfg-acct-btn" type="button" data-cfg-login="${modalField}">${isMain ? "Log In" : "Add Alt"}</button>
+            </div>
+          </div>
+        `;
+      };
+
+      cfgGrid.innerHTML =
+        renderSlotCard("main", "Main Account", "MAIN", main, 0) +
+        renderSlotCard("alt", "Alt Viewer", "ALT", alt, 1);
+
+      cfgGrid.querySelectorAll("[data-cfg-login]").forEach((btn) => {
+        btn.addEventListener("click", () => openDcAuthModal(btn.dataset.cfgLogin || "token"));
+      });
+      cfgGrid.querySelectorAll("[data-cfg-logout]").forEach((btn) => {
+        btn.addEventListener("click", () => performLogout(btn.dataset.cfgLogout || "alt"));
+      });
+    }
+  }
+
+  function closeAuthPopover() {
+    $("#authPopover")?.classList.add("hidden");
+    $("#btnTopAuthPill")?.setAttribute("aria-expanded", "false");
+  }
+
+  async function performLogout(slot = "main") {
+    closeAuthPopover();
+    try {
+      const res = await api("/api/auth/logout", "POST", { slot });
+      if (res && res.ok) {
+        state.authAccounts = { main: res.main || null, alt: res.alt || null };
+        renderAuthPill();
+        toast(slot === "alt" ? "Alt Viewer account logged out." : "Main Discord account logged out.", "info");
+        await handleExternalCredentialChange(slot === "main");
+        loadDashboardOrbsAndQuests(true, "all");
+      }
+    } catch (err) {
+      toast(`Logout failed: ${err.message}`, "error");
+    }
+  }
+
+  function dcAuthSetStep(step) {
+    $("#dcAuthLoginForm")?.classList.toggle("hidden", step !== "login");
+    $("#dcAuthMfaForm")?.classList.toggle("hidden", step !== "mfa");
+    $("#dcAuthVerifyBox")?.classList.toggle("hidden", step !== "verify");
+    if (step === "login") {
+      if ($("#dcAuthTitle")) $("#dcAuthTitle").textContent = "Welcome back!";
+      if ($("#dcAuthSubtitle")) $("#dcAuthSubtitle").textContent = "We're so excited to see you again!";
+    } else if (step === "mfa") {
+      if ($("#dcAuthTitle")) $("#dcAuthTitle").textContent = "Two-Factor Auth";
+      if ($("#dcAuthSubtitle")) $("#dcAuthSubtitle").textContent = "Enter the 6-digit code from your authenticator app.";
+      setTimeout(() => $("#dcAuthMfaCode")?.focus(), 40);
+    } else if (step === "verify") {
+      if ($("#dcAuthTitle")) $("#dcAuthTitle").textContent = "Verify Login Location";
+      if ($("#dcAuthSubtitle")) $("#dcAuthSubtitle").textContent = "Check your inbox to approve this new session.";
+    }
+  }
+
+  function openDcAuthModal(slot = "token") {
+    closeAuthPopover();
+    state.dcAuthSlot = slot === "viewer_token" ? "viewer_token" : "token";
+    state.dcAuthTicket = "";
+    state.dcAuthFingerprint = "";
+    $$(".dc-slot-btn").forEach((b) => b.classList.toggle("active", b.dataset.dcSlot === state.dcAuthSlot));
+    $("#dcAuthError")?.classList.add("hidden");
+    $("#dcAuthMfaError")?.classList.add("hidden");
+    if ($("#dcAuthMfaCode")) $("#dcAuthMfaCode").value = "";
+    if ($("#dcAuthJoinSupport")) $("#dcAuthJoinSupport").checked = false;
+    dcAuthSetStep("login");
+    $("#dcAuthModalBackdrop")?.classList.remove("hidden");
+    setTimeout(() => $("#dcAuthEmail")?.focus(), 50);
+  }
+
+  function closeDcAuthModal() {
+    $("#dcAuthModalBackdrop")?.classList.add("hidden");
+    state.dcAuthTicket = "";
+    if ($("#dcAuthPassword")) $("#dcAuthPassword").value = "";
+    if ($("#dcAuthMfaCode")) $("#dcAuthMfaCode").value = "";
+  }
+
+  function openDcLoginCaptcha(sitekey, rqdata, onSolved) {
+    const qs = new URLSearchParams({ sitekey: sitekey || "", rqdata: rqdata || "" }).toString();
+    const popup = window.open(`/captcha-widget?${qs}`, "dbs_dc_login_captcha", "width=460,height=580,menubar=no,toolbar=no,status=no");
+    if (!popup) {
+      const errEl = $("#dcAuthError");
+      if (errEl) {
+        errEl.textContent = "Popup blocked by browser. Allow popups to complete Discord captcha.";
+        errEl.classList.remove("hidden");
+      }
+      return;
+    }
+    const handler = (ev) => {
+      if (ev.origin !== window.location.origin) return;
+      if (ev.data && ev.data.type === "dbs_hcaptcha_done" && ev.data.token) {
+        window.removeEventListener("message", handler);
+        onSolved(ev.data.token);
+      }
+    };
+    window.addEventListener("message", handler);
+  }
+
+  async function maybeJoinSupportAfterLogin(slotField, captchaKey = "", captchaRqtoken = "") {
+    if (!$("#dcAuthJoinSupport")?.checked) return;
+    try {
+      const res = await api("/api/auth/join-support", "POST", {
+        field: slotField,
+        opt_in: true,
+        captcha_key: captchaKey,
+        captcha_rqtoken: captchaRqtoken,
+      });
+      if (res.ok) {
+        toast("Joined the Discord Badge Studio support server!", "success");
+      } else if (res.captcha_required && res.captcha_sitekey) {
+        toast("Complete the captcha popup to join the support server.", "info");
+        openDcLoginCaptcha(res.captcha_sitekey, res.captcha_rqdata, (token) => {
+          maybeJoinSupportAfterLogin(slotField, token, res.captcha_rqtoken || "");
+        });
+      } else if (res.error) {
+        toast(`Support server join skipped: ${res.error}`, "info");
+      }
+    } catch {
+      /* non-fatal */
+    }
+  }
+
+  async function submitDcModalLogin(captchaKey = "", captchaRqtoken = "", fp = "") {
+    const email = ($("#dcAuthEmail")?.value || "").trim();
+    const password = $("#dcAuthPassword")?.value || "";
+    const errEl = $("#dcAuthError");
+    const submitBtn = $("#btnDcAuthSubmit");
+    if (!email || !password) {
+      if (errEl) { errEl.textContent = "Email and password are required."; errEl.classList.remove("hidden"); }
+      return;
+    }
+    errEl?.classList.add("hidden");
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Logging in..."; }
+    try {
+      const res = await api("/api/settings/discord-login", "POST", {
+        email,
+        password,
+        field: state.dcAuthSlot,
+        captcha_key: captchaKey,
+        captcha_rqtoken: captchaRqtoken,
+        fingerprint: fp || state.dcAuthFingerprint,
+      });
+      if (res.ok) {
+        const joinedSlot = state.dcAuthSlot;
+        const wantsSupport = Boolean($("#dcAuthJoinSupport")?.checked);
+        toast(`Logged in to ${joinedSlot === "viewer_token" ? "Alt Viewer" : "Main"} account!`, "success");
+        if (wantsSupport) await maybeJoinSupportAfterLogin(joinedSlot);
+        closeDcAuthModal();
+        await loadAuthAccounts(true);
+        await handleExternalCredentialChange(joinedSlot === "token");
+        loadDashboardOrbsAndQuests(true, "all");
+        return;
+      }
+      if (res.fingerprint) state.dcAuthFingerprint = res.fingerprint;
+      if (res.need_captcha && res.captcha_sitekey) {
+        toast("Complete the Discord captcha popup to continue.", "info");
+        openDcLoginCaptcha(res.captcha_sitekey, res.captcha_rqdata, (token) => {
+          submitDcModalLogin(token, res.captcha_rqtoken || "", res.fingerprint || state.dcAuthFingerprint);
+        });
+        return;
+      }
+      if (res.need_mfa && res.ticket) {
+        state.dcAuthTicket = res.ticket;
+        dcAuthSetStep("mfa");
+        return;
+      }
+      if (res.need_email_verify) {
+        if ($("#dcAuthVerifyMsg")) $("#dcAuthVerifyMsg").textContent = res.error || "Check your email to verify this new login location, then press continue.";
+        dcAuthSetStep("verify");
+        return;
+      }
+      if (errEl) {
+        errEl.textContent = res.error || "Sign in failed. Check your credentials.";
+        errEl.classList.remove("hidden");
+      }
+    } catch (err) {
+      if (errEl) { errEl.textContent = err.message || "Request failed."; errEl.classList.remove("hidden"); }
+    } finally {
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Log In"; }
+    }
+  }
+
+  async function submitDcModalMfa() {
+    const code = ($("#dcAuthMfaCode")?.value || "").replace(/\s+/g, "");
+    const errEl = $("#dcAuthMfaError");
+    const btn = $("#btnDcAuthMfaSubmit");
+    if (!code || code.length < 6) {
+      if (errEl) { errEl.textContent = "Enter your 6-digit authenticator code."; errEl.classList.remove("hidden"); }
+      return;
+    }
+    errEl?.classList.add("hidden");
+    if (btn) { btn.disabled = true; btn.textContent = "Verifying..."; }
+    try {
+      const res = await api("/api/settings/discord-login/mfa", "POST", {
+        code,
+        ticket: state.dcAuthTicket,
+        field: state.dcAuthSlot,
+        fingerprint: state.dcAuthFingerprint,
+      });
+      if (res.ok) {
+        const joinedSlot = state.dcAuthSlot;
+        const wantsSupport = Boolean($("#dcAuthJoinSupport")?.checked);
+        toast(`Logged in to ${joinedSlot === "viewer_token" ? "Alt Viewer" : "Main"} account!`, "success");
+        if (wantsSupport) await maybeJoinSupportAfterLogin(joinedSlot);
+        closeDcAuthModal();
+        await loadAuthAccounts(true);
+        await handleExternalCredentialChange(joinedSlot === "token");
+        loadDashboardOrbsAndQuests(true, "all");
+        return;
+      }
+      if (errEl) { errEl.textContent = res.error || "Invalid 2FA code."; errEl.classList.remove("hidden"); }
+    } catch (err) {
+      if (errEl) { errEl.textContent = err.message || "Verification failed."; errEl.classList.remove("hidden"); }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "Verify & Log In"; }
+    }
+  }
+
+  $("#btnTopAuthPill")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isMainOk = Boolean(state.authAccounts?.main?.logged_in);
+    if (!isMainOk) {
+      openDcAuthModal("token");
+      return;
+    }
+    const pop = $("#authPopover");
+    const hidden = pop?.classList.toggle("hidden");
+    $("#btnTopAuthPill")?.setAttribute("aria-expanded", hidden ? "false" : "true");
+  });
+  document.addEventListener("click", (e) => {
+    if (!$("#authPillWrap")?.contains(e.target)) closeAuthPopover();
+  });
+  $("#btnAuthPopAddAlt")?.addEventListener("click", () => openDcAuthModal("viewer_token"));
+  $("#btnAuthPopLogoutMain")?.addEventListener("click", () => performLogout("main"));
+  $("#btnCfgOpenLogin")?.addEventListener("click", () => openDcAuthModal("token"));
+  $("#btnDcAuthBack")?.addEventListener("click", () => {
+    if (!$("#dcAuthMfaForm")?.classList.contains("hidden") || !$("#dcAuthVerifyBox")?.classList.contains("hidden")) {
+      dcAuthSetStep("login");
+    } else {
+      closeDcAuthModal();
+    }
+  });
+  $("#dcAuthModalBackdrop")?.addEventListener("click", (e) => {
+    if (e.target === $("#dcAuthModalBackdrop")) closeDcAuthModal();
+  });
+  $$(".dc-slot-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.dcAuthSlot = btn.dataset.dcSlot || "token";
+      $$(".dc-slot-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      $("#dcAuthError")?.classList.add("hidden");
+    });
+  });
+  $("#btnDcPwToggle")?.addEventListener("click", () => {
+    const pw = $("#dcAuthPassword");
+    if (!pw) return;
+    pw.type = pw.type === "password" ? "text" : "password";
+  });
+  $("#dcAuthLoginForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitDcModalLogin();
+  });
+  $("#dcAuthMfaForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitDcModalMfa();
+  });
+  $("#btnDcAuthVerifyRetry")?.addEventListener("click", () => {
+    dcAuthSetStep("login");
+    submitDcModalLogin();
+  });
   $("#btnDashGoStream").addEventListener("click", () => switchView("stream"));
   $("#btnDashStartDaily").addEventListener("click", async () => {
     switchView("games");
@@ -355,11 +852,11 @@
     $("#bdDailyLeft").textContent = `${g.daily.titles_left_today} / ${g.daily.daily_title_cap} left`;
 
     const activeWorkers = (g.running ? 1 : 0) + (s.running ? 1 : 0) + (s.watcher?.running ? 1 : 0);
-    $("#dashActiveWorkers").textContent = String(activeWorkers);
+    if ($("#dashActiveWorkers")) $("#dashActiveWorkers").textContent = String(activeWorkers);
     const dailyCap = g.daily?.daily_hours_cap || 24.0;
     const dailyHrs = Number(g.daily?.hours_today || 0);
     const dailyPct = Math.min(100, Math.round((dailyHrs / dailyCap) * 100));
-    $("#dashDailyUsedPct").textContent = `${dailyPct}%`;
+    if ($("#dashDailyUsedPct")) $("#dashDailyUsedPct").textContent = `${dailyPct}%`;
     $("#dashDailyBarFill").style.width = `${dailyPct}%`;
     $("#dashQuotaSummary").textContent = `${dailyHrs.toFixed(2)} / ${dailyCap}h`;
 
@@ -1973,6 +2470,948 @@
   $("#btnHsGoSettings").addEventListener("click", () => switchView("settings"));
   $("#btnHsLeaveHouse").addEventListener("click", leaveHypeSquadHouse);
 
+  /* Orb Void */
+  const DEFAULT_ORB_VOID_TIERS = [
+    { index: 1, name: "Eclipse", slug: "eclipse", threshold: 1, colors: ["#809aa8"], asset: "/assets/orb-void/eclipse.svg" },
+    { index: 2, name: "Meteorite", slug: "meteorite", threshold: 500, colors: ["#5e93ac"], asset: "/assets/orb-void/meteorite.svg" },
+    { index: 3, name: "Comet", slug: "comet", threshold: 1000, colors: ["#2e82a8"], asset: "/assets/orb-void/comet.svg" },
+    { index: 4, name: "Aurora", slug: "aurora", threshold: 5000, colors: ["#0886dc"], asset: "/assets/orb-void/aurora.svg" },
+    { index: 5, name: "Protostar", slug: "protostar", threshold: 10000, colors: ["#10c0af"], asset: "/assets/orb-void/protostar.svg" },
+    { index: 6, name: "Supergiant", slug: "supergiant", threshold: 30000, colors: ["#42b534"], asset: "/assets/orb-void/supergiant.svg" },
+    { index: 7, name: "Nebula", slug: "nebula", threshold: 100000, colors: ["#926ef5", "#3fbe39"], asset: "/assets/orb-void/nebula.svg" },
+    { index: 8, name: "Magnetar", slug: "magnetar", threshold: 200000, colors: ["#f225fe", "#4e3ffd"], asset: "/assets/orb-void/magnetar.svg" },
+    { index: 9, name: "Supernova", slug: "supernova", threshold: 350000, colors: ["#fc378e", "#2c9bac", "#821fc3"], asset: "/assets/orb-void/supernova.svg" },
+    { index: 10, name: "Quasar", slug: "quasar", threshold: 500000, colors: ["#fd7022", "#feb702", "#fc08d5"], asset: "/assets/orb-void/quasar.svg" },
+  ];
+
+  function ovFmt(num) {
+    if (num === null || num === undefined || Number.isNaN(Number(num))) return "--";
+    return Number(num).toLocaleString("en-US");
+  }
+
+  function ovGradientCss(colors) {
+    const list = (Array.isArray(colors) && colors.length) ? colors : ["#10b981"];
+    if (list.length === 1) return list[0];
+    return `linear-gradient(90deg, ${list.join(", ")})`;
+  }
+
+  function ovSetSpinning(scope, active) {
+    const btns = [];
+    if (scope === "all") btns.push($("#btnOvSyncAll"), $("#btnOvRefreshBalance"), $("#btnOvRefreshBadge"), $("#btnOvMiniBal"), $("#btnOvMiniBadge"));
+    else if (scope === "balance") btns.push($("#btnOvRefreshBalance"), $("#btnOvMiniBal"));
+    else if (scope === "badge") btns.push($("#btnOvRefreshBadge"), $("#btnOvMiniBadge"));
+    btns.forEach((b) => {
+      if (!b) return;
+      b.classList.toggle("is-spinning", active);
+      b.disabled = active;
+    });
+  }
+
+  function ovGetTypedAmount() {
+    const el = $("#ovAmountInput");
+    if (!el) return 0;
+    const raw = String(el.value || "").trim();
+    if (!raw || !/^\d+$/.test(raw)) return 0;
+    const n = Number(raw);
+    return Number.isSafeInteger(n) && n > 0 ? n : 0;
+  }
+
+  function ovSetAmount(val) {
+    const el = $("#ovAmountInput");
+    if (!el) return;
+    el.value = val > 0 ? String(Math.floor(val)) : "";
+    renderOrbVoidPreview();
+  }
+
+  async function loadOrbVoidStatus(force = false, scope = "all") {
+    ovSetSpinning(scope, true);
+    try {
+      const res = await api(`/api/orb-void/status?force=${force ? "1" : "0"}&scope=${encodeURIComponent(scope)}`);
+      state.orbVoid = res;
+      renderOrbVoidView();
+      if (force) {
+        if (res.token_invalid) toast("Saved Discord token is invalid (HTTP 401).", "error");
+        else if (scope === "balance") toast(res.balance_ok ? `Orb balance synced: ${ovFmt(res.balance)}` : (res.balance_error || "Failed to refresh balance."), res.balance_ok ? "success" : "error");
+        else if (scope === "badge") toast(res.badge_ok ? `Void badge synced: ${ovFmt(res.thrown)} thrown` : (res.badge_error || "Failed to refresh badge."), res.badge_ok ? "success" : "error");
+        else if (res.has_token) toast("Orb Void balance & badge progress synced.", "success");
+      }
+    } catch (err) {
+      toast(`Orb Void sync failed: ${err.message}`, "error");
+    } finally {
+      ovSetSpinning(scope, false);
+    }
+  }
+
+  function renderOrbVoidPreview() {
+    const ov = state.orbVoid || {};
+    const tiers = (ov.tiers && ov.tiers.length) ? ov.tiers : DEFAULT_ORB_VOID_TIERS;
+    const hasToken = Boolean(ov.has_token);
+    const tokenInvalid = Boolean(ov.token_invalid);
+    const balance = (ov.balance !== null && ov.balance !== undefined) ? Number(ov.balance) : null;
+    const thrown = Number(ov.thrown || 0);
+    const typed = ovGetTypedAmount();
+
+    const clearBtn = $("#btnOvClear");
+    if (clearBtn) clearBtn.classList.toggle("hidden", !String($("#ovAmountInput")?.value || "").trim());
+
+    const rawStr = String($("#ovAmountInput")?.value || "").trim();
+    const msgEl = $("#ovValidationMsg");
+    const throwBtn = $("#btnOvThrow");
+    let valid = false;
+    let msg = "";
+    let msgType = "";
+
+    if (!hasToken) {
+      msg = "Set your main Discord token in Configuration to throw Orbs.";
+      msgType = "warn";
+    } else if (tokenInvalid) {
+      msg = "Discord rejected the saved token (HTTP 401). Sign in again in Configuration.";
+      msgType = "err";
+    } else if (balance === 0 && rawStr) {
+      msg = "Your Orb balance is 0. Earn Orbs in Discord before throwing.";
+      msgType = "err";
+    } else if (rawStr && !/^\d+$/.test(rawStr)) {
+      msg = "Enter a positive whole number of Orbs.";
+      msgType = "err";
+    } else if (typed > 0 && balance !== null && typed > balance) {
+      msg = `Exceeds your available balance of ${ovFmt(balance)} Orbs.`;
+      msgType = "err";
+    } else if (typed > 0) {
+      valid = true;
+      const proj = thrown + typed;
+      const curTier = [...tiers].reverse().find((t) => thrown >= t.threshold) || null;
+      const newTier = [...tiers].reverse().find((t) => proj >= t.threshold) || null;
+      if (newTier && (!curTier || newTier.threshold > curTier.threshold)) {
+        msg = `Ready: unlocks ${newTier.name} tier (${ovFmt(newTier.threshold)} Orbs).`;
+        msgType = "ok";
+      } else {
+        msg = `Ready: adds ${ovFmt(typed)} Orbs toward your next Void tier.`;
+        msgType = "ok";
+      }
+    }
+
+    if (msgEl) {
+      msgEl.textContent = msg;
+      msgEl.className = `ov-validation-msg${msgType ? ` is-${msgType}` : ""}`;
+    }
+    if (throwBtn) throwBtn.disabled = !valid || state.ovBusy;
+
+    // Outcome strip
+    const balAfter = (balance !== null) ? Math.max(0, balance - typed) : null;
+    const totalAfter = thrown + typed;
+    const projTier = [...tiers].reverse().find((t) => totalAfter >= t.threshold) || null;
+    if ($("#ovPrevBalAfter")) $("#ovPrevBalAfter").textContent = (hasToken && balance !== null) ? ovFmt(balAfter) : "--";
+    if ($("#ovPrevThrownAfter")) $("#ovPrevThrownAfter").textContent = hasToken ? ovFmt(totalAfter) : "--";
+    const ptEl = $("#ovPrevTierAfter");
+    if (ptEl) {
+      if (!hasToken) {
+        ptEl.textContent = "--";
+        ptEl.style.color = "";
+      } else if (projTier) {
+        ptEl.textContent = projTier.name;
+        ptEl.style.color = projTier.colors[0] || "#34d399";
+      } else {
+        ptEl.textContent = "Unranked";
+        ptEl.style.color = "var(--text-muted)";
+      }
+    }
+
+    // Progress bar (total tiers unlocked out of 10 + live tier preview)
+    const curTierObj = [...tiers].reverse().find((t) => thrown >= t.threshold) || null;
+    const nextTierObj = tiers.find((t) => thrown < t.threshold) || tiers[tiers.length - 1];
+    const unlockedBase = tiers.filter((t) => thrown >= t.threshold).length;
+    const unlockedPreview = tiers.filter((t) => totalAfter >= t.threshold).length;
+    const basePct = (unlockedBase / tiers.length) * 100;
+    const prevPct = Math.max(basePct, (unlockedPreview / tiers.length) * 100);
+
+    if ($("#ovProgFrom")) $("#ovProgFrom").textContent = curTierObj ? `${curTierObj.name} (Tier ${curTierObj.index}/10)` : "Unranked (0/10)";
+    if ($("#ovProgTo")) $("#ovProgTo").textContent = tiers.find((t) => thrown < t.threshold) ? `${nextTierObj.name} (${ovFmt(nextTierObj.threshold)})` : "Quasar MAX";
+    if ($("#ovProgPct")) $("#ovProgPct").textContent = `${Math.round(typed > 0 ? prevPct : basePct)}%`;
+
+    const fillBase = $("#ovProgFillBase");
+    const fillPrev = $("#ovProgFillPreview");
+    if (fillBase) {
+      fillBase.style.width = `${basePct}%`;
+      fillBase.style.background = "";
+    }
+    if (fillPrev) {
+      fillPrev.style.width = `${prevPct}%`;
+      fillPrev.style.background = "";
+    }
+
+    const capEl = $("#ovProgCaption");
+    if (capEl) {
+      if (!hasToken) {
+        capEl.textContent = "Configure your Discord token to load live Orb balance and Void badge progress.";
+      } else if (!tiers.find((t) => thrown < t.threshold)) {
+        capEl.textContent = `Maximum tier achieved: Quasar (${ovFmt(thrown)} Orbs thrown).`;
+      } else {
+        const rem = Math.max(0, nextTierObj.threshold - totalAfter);
+        const earnShort = (balance !== null) ? Math.max(0, rem - Math.max(0, balance - typed)) : null;
+        if (typed > 0 && rem === 0) {
+          capEl.textContent = `Throwing ${ovFmt(typed)} Orbs completes ${nextTierObj.name}!`;
+        } else if (typed > 0) {
+          capEl.textContent = `After throwing ${ovFmt(typed)}, ${ovFmt(rem)} more to throw for ${nextTierObj.name}.`;
+        } else if (earnShort !== null && earnShort > 0) {
+          capEl.textContent = `${ovFmt(rem)} more to throw (${ovFmt(earnShort)} more to earn) for ${nextTierObj.name}.`;
+        } else if (earnShort === 0) {
+          capEl.textContent = `${ovFmt(rem)} more to throw (you have enough Orbs!) for ${nextTierObj.name}.`;
+        } else {
+          capEl.textContent = `${ovFmt(rem)} more Orbs to throw for ${nextTierObj.name}.`;
+        }
+      }
+    }
+  }
+
+  function renderOrbVoidView() {
+    const ov = state.orbVoid || {};
+    const tiers = (ov.tiers && ov.tiers.length) ? ov.tiers : DEFAULT_ORB_VOID_TIERS;
+    const hasToken = Boolean(ov.has_token);
+    const tokenInvalid = Boolean(ov.token_invalid);
+    const balance = (ov.balance !== null && ov.balance !== undefined) ? Number(ov.balance) : null;
+    const thrown = Number(ov.thrown || 0);
+
+    // Status pill
+    const pill = $("#ovStatusPill");
+    if (pill) {
+      if (!hasToken) {
+        pill.textContent = "NO TOKEN";
+        pill.className = "ov-status-pill is-warn";
+      } else if (tokenInvalid) {
+        pill.textContent = "TOKEN INVALID";
+        pill.className = "ov-status-pill is-err";
+      } else if (ov.rollout_gated) {
+        pill.textContent = "ROLLOUT GATED";
+        pill.className = "ov-status-pill is-warn";
+      } else if (ov.balance_ok && ov.badge_ok) {
+        pill.textContent = "LIVE SYNCED";
+        pill.className = "ov-status-pill is-ok";
+      } else {
+        pill.textContent = "PARTIAL SYNC";
+        pill.className = "ov-status-pill is-warn";
+      }
+    }
+
+    // Notice banner (hidden during normal live state for a clean UI)
+    const banner = $("#ovNoticeBanner");
+    const nTitle = $("#ovNoticeTitle");
+    const nSub = $("#ovNoticeSub");
+    const goSettings = $("#btnOvGoSettings");
+    if (!hasToken) {
+      if (banner) banner.className = "ov-banner is-info";
+      if (nTitle) nTitle.textContent = "Configure your main Discord token to use Orb Void";
+      if (nSub) nSub.textContent = "Sign in via Configuration -> Sign In with Discord (recommended) or save your token to check live balance and Void badge progress.";
+      if (goSettings) goSettings.classList.remove("hidden");
+    } else if (tokenInvalid) {
+      if (banner) banner.className = "ov-banner is-err";
+      if (nTitle) nTitle.textContent = "Discord rejected your saved token (HTTP 401)";
+      if (nSub) nSub.textContent = "Your session token is expired or revoked. Sign in again inside Configuration to resume live syncing.";
+      if (goSettings) goSettings.classList.remove("hidden");
+    } else if (ov.rollout_gated) {
+      if (banner) banner.className = "ov-banner is-warn";
+      if (nTitle) nTitle.textContent = "Void badge rollout restriction detected";
+      if (nSub) nSub.textContent = ov.rollout_note || "This feature is currently limited to select accounts by Discord.";
+      if (goSettings) goSettings.classList.add("hidden");
+    } else {
+      if (banner) banner.className = "ov-banner hidden";
+      if (goSettings) goSettings.classList.add("hidden");
+    }
+
+    // Top Hero Void Badge Track (Game Time Badge Track layout)
+    const cur = ov.current_tier || null;
+    const nxt = ov.next_tier || null;
+    const trackMainImg = $("#ovTrackMainImg");
+    if (trackMainImg) {
+      trackMainImg.src = cur ? cur.asset : "/assets/orb-void/eclipse.svg";
+      trackMainImg.classList.toggle("is-dim", !cur);
+    }
+    const trackTitle = $("#ovTrackTitle");
+    if (trackTitle) {
+      if (!hasToken) trackTitle.textContent = "Connect Account to Track Void Badge";
+      else if (cur) trackTitle.textContent = `Tier ${cur.index} · ${cur.name} (LIVE API)`;
+      else trackTitle.textContent = "Unranked · Eclipse Next (LIVE API)";
+    }
+    const trackSub = $("#ovTrackSub");
+    if (trackSub) {
+      if (!hasToken) trackSub.textContent = "Configure your Discord token to load live Void badge progress";
+      else if (!nxt) trackSub.textContent = `${ovFmt(thrown)} Orbs thrown · Maximum Quasar Tier Unlocked`;
+      else trackSub.textContent = `${ovFmt(thrown)} Orbs thrown · Next: ${nxt.name} (${ovFmt(nxt.needed)} more)`;
+    }
+    const trackChips = $("#ovTrackChips");
+    if (trackChips) {
+      const compactNum = (n) => (n >= 1000 ? `${n / 1000}K` : String(n));
+      trackChips.innerHTML = tiers.map((t) => {
+        const unlocked = Boolean(t.unlocked || (hasToken && thrown >= t.threshold));
+        const isCurrent = Boolean(t.is_current);
+        const needed = Math.max(0, t.threshold - thrown);
+        const glow = (t.colors && t.colors[0]) ? t.colors[0] : "#10b981";
+        return `
+          <button class="ov-track-chip ${unlocked ? "is-unlocked" : ""} ${isCurrent ? "is-current" : ""}" type="button" data-ov-chip-need="${needed}" data-ov-chip-unlocked="${unlocked ? "1" : "0"}" style="--ov-glow:${escapeHtml(glow)};" title="${escapeHtml(t.name)} · ${ovFmt(t.threshold)} Orbs">
+            <img src="${escapeHtml(t.asset)}" alt="${escapeHtml(t.name)}" class="ov-track-chip-img ${unlocked ? "" : "is-dim"}" />
+            <span class="ov-track-chip-val mono">${compactNum(t.threshold)}</span>
+          </button>
+        `;
+      }).join("");
+      trackChips.querySelectorAll(".ov-track-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          if (chip.dataset.ovChipUnlocked === "1") return;
+          const need = Number(chip.dataset.ovChipNeed || 0);
+          if (need <= 0) return;
+          ovSetAmount(need);
+          toast(`Prefilled ${ovFmt(need)} Orbs.`, "info");
+        });
+      });
+    }
+
+    // KPIs
+    if ($("#ovKpiBalance")) $("#ovKpiBalance").textContent = (hasToken && balance !== null) ? ovFmt(balance) : "--";
+    if ($("#ovKpiBalanceMeta")) {
+      if (!hasToken) $("#ovKpiBalanceMeta").textContent = "Waiting for token";
+      else if (ov.balance_ok) $("#ovKpiBalanceMeta").textContent = "Live from /virtual-currency/balance";
+      else $("#ovKpiBalanceMeta").textContent = ov.balance_error || "Could not read balance";
+    }
+
+    if ($("#ovKpiThrown")) $("#ovKpiThrown").textContent = hasToken ? ovFmt(thrown) : "--";
+    if ($("#ovKpiThrownMeta")) {
+      if (!hasToken) $("#ovKpiThrownMeta").textContent = "Waiting for token";
+      else if (!ov.badge_ok) $("#ovKpiThrownMeta").textContent = ov.badge_error || "Could not read badge progress";
+      else if (ov.badge_hidden) $("#ovKpiThrownMeta").textContent = "Badge hidden on profile (ID 23)";
+      else if (ov.badge_found) $("#ovKpiThrownMeta").textContent = ov.badge_info_label || "Visible on profile (ID 23)";
+      else $("#ovKpiThrownMeta").textContent = "Not unlocked yet (ID 23)";
+    }
+
+    if ($("#ovKpiCurrentChip")) $("#ovKpiCurrentChip").textContent = cur ? `TIER ${cur.index}/10` : "UNRANKED";
+    if ($("#ovKpiCurrentName")) $("#ovKpiCurrentName").textContent = cur ? cur.name : "None yet";
+    if ($("#ovKpiCurrentMeta")) $("#ovKpiCurrentMeta").textContent = cur ? `${ovFmt(cur.threshold)} Orb milestone` : "Throw 1 Orb for Eclipse";
+    const curImg = $("#ovKpiCurrentImg");
+    if (curImg) {
+      curImg.src = cur ? cur.asset : "/assets/orb-void/eclipse.svg";
+      curImg.classList.toggle("is-dim", !cur);
+    }
+
+    const best = ov.best_affordable_tier || cur || null;
+    if ($("#ovKpiReachChip")) $("#ovKpiReachChip").textContent = ov.best_affordable_tier ? "UPGRADEABLE" : (cur ? "CURRENT" : "NEED ORBS");
+    if ($("#ovKpiReachName")) $("#ovKpiReachName").textContent = hasToken ? (best ? best.name : "Unranked") : "--";
+    if ($("#ovKpiReachMeta")) {
+      if (!hasToken || balance === null) $("#ovKpiReachMeta").textContent = "Balance + Thrown combined";
+      else if (ov.upcoming_tier) $("#ovKpiReachMeta").textContent = `${ovFmt(ov.upcoming_tier.shortfall)} more for ${ov.upcoming_tier.name}`;
+      else $("#ovKpiReachMeta").textContent = "Enough for Quasar (MAX)";
+    }
+    const reachImg = $("#ovKpiReachImg");
+    if (reachImg) {
+      reachImg.src = best ? best.asset : "/assets/orb-void/eclipse.svg";
+      reachImg.classList.toggle("is-dim", !best);
+    }
+
+    // Last sync timestamp
+    if ($("#ovLastSync")) {
+      if (hasToken && ov.synced_at) {
+        const d = new Date(Number(ov.synced_at) * 1000);
+        $("#ovLastSync").textContent = `Synced ${d.toLocaleTimeString([], { hour12: false })}`;
+      } else {
+        $("#ovLastSync").textContent = "Not synced";
+      }
+    }
+
+    // Diagnostics
+    const dBal = $("#ovDiagBalance");
+    if (dBal) {
+      if (!hasToken) dBal.innerHTML = `<span class="ov-dot"></span>No Token`;
+      else if (ov.balance_ok) dBal.innerHTML = `<span class="ov-dot is-ok"></span>HTTP ${ov.balance_status || 200} OK`;
+      else dBal.innerHTML = `<span class="ov-dot is-err"></span>HTTP ${ov.balance_status || "ERR"}`;
+    }
+    const dBadge = $("#ovDiagBadge");
+    if (dBadge) {
+      if (!hasToken) dBadge.innerHTML = `<span class="ov-dot"></span>No Token`;
+      else if (ov.badge_ok) dBadge.innerHTML = `<span class="ov-dot is-ok"></span>HTTP ${ov.badge_status || 200} OK`;
+      else dBadge.innerHTML = `<span class="ov-dot is-err"></span>HTTP ${ov.badge_status || "ERR"}`;
+    }
+    if ($("#ovDiagHidden")) {
+      $("#ovDiagHidden").textContent = !hasToken ? "--" : (!ov.badge_found ? "Not unlocked" : (ov.badge_hidden ? "Hidden" : "Visible"));
+    }
+    if ($("#ovDiagSink")) $("#ovDiagSink").textContent = ov.sink_id || "1586948886608478208";
+
+    // History
+    const hist = Array.isArray(ov.history) ? ov.history : [];
+    if ($("#ovHistoryCount")) $("#ovHistoryCount").textContent = String(hist.length);
+    const hList = $("#ovHistoryList");
+    if (hList) {
+      if (!hist.length) {
+        hList.innerHTML = `<div class="ov-history-empty">No Void transfers dispatched in this session yet.</div>`;
+      } else {
+        hList.innerHTML = hist.map((item) => `
+          <div class="ov-hist-item ${item.ok ? "is-ok" : "is-err"}">
+            <div class="ov-hist-top">
+              <span class="mono ov-hist-amt">${ovFmt(item.amount)} Orbs</span>
+              <span class="ov-hist-tag ${item.ok ? "is-ok" : "is-err"}">${item.ok ? `HTTP ${item.status}` : `HTTP ${item.status || "ERR"}`}</span>
+            </div>
+            <div class="ov-hist-msg">${escapeHtml(item.message || "")}</div>
+            <div class="ov-hist-time mono">${escapeHtml(item.time || "")}</div>
+          </div>
+        `).join("");
+      }
+    }
+
+    // 10-tier Roadmap Grid
+    const unlockedCount = tiers.filter((t) => t.unlocked || thrown >= t.threshold).length;
+    if ($("#ovTiersSummary")) $("#ovTiersSummary").textContent = `${unlockedCount} / 10 unlocked`;
+    const grid = $("#ovTiersGrid");
+    if (grid) {
+      grid.innerHTML = tiers.map((t) => {
+        const unlocked = Boolean(t.unlocked || (hasToken && thrown >= t.threshold));
+        const isCurrent = Boolean(t.is_current);
+        const needed = Math.max(0, t.threshold - thrown);
+        const affordable = !unlocked && hasToken && balance !== null && balance >= needed;
+        const glow = (t.colors && t.colors[0]) ? t.colors[0] : "#10b981";
+        let stateLbl = "LOCKED";
+        let stateCls = "is-locked";
+        if (isCurrent) { stateLbl = "CURRENT"; stateCls = "is-current"; }
+        else if (unlocked) { stateLbl = "UNLOCKED"; stateCls = "is-unlocked"; }
+        else if (affordable) { stateLbl = "REACHABLE"; stateCls = "is-reach"; }
+        const canFill = !unlocked && hasToken && balance !== null && balance > 0;
+        return `
+          <button class="ov-tier-card ${stateCls}" type="button" data-ov-tier-needed="${needed}" data-ov-tier-unlocked="${unlocked ? "1" : "0"}" style="--ov-glow:${escapeHtml(glow)};" ${canFill ? "" : "title='" + escapeHtml(t.name) + " (" + ovFmt(t.threshold) + " Orbs)'"}>
+            <div class="ov-tier-top">
+              <span class="ov-tier-idx mono">#${t.index}</span>
+              <span class="ov-tier-pill ${stateCls}">${stateLbl}</span>
+            </div>
+            <div class="ov-tier-emblem">
+              <div class="ov-tier-pedestal"></div>
+              <img src="${escapeHtml(t.asset)}" alt="${escapeHtml(t.name)}" class="ov-tier-img ${unlocked ? "" : "is-dim"}" />
+            </div>
+            <div class="ov-tier-name">${escapeHtml(t.name)}</div>
+            <div class="ov-tier-req mono">${ovFmt(t.threshold)} Orbs</div>
+            <div class="ov-tier-sub">${unlocked ? "Milestone reached" : (affordable ? `Prefill ${ovFmt(needed)} Orbs` : `Need ${ovFmt(needed)} more`)}</div>
+          </button>
+        `;
+      }).join("");
+
+      grid.querySelectorAll(".ov-tier-card").forEach((card) => {
+        card.addEventListener("click", () => {
+          if (card.dataset.ovTierUnlocked === "1") return;
+          const need = Number(card.dataset.ovTierNeeded || 0);
+          if (need <= 0) return;
+          const bal = (state.orbVoid?.balance !== null && state.orbVoid?.balance !== undefined) ? Number(state.orbVoid.balance) : null;
+          if (bal !== null && need > bal) {
+            ovSetAmount(need);
+            toast(`Need ${ovFmt(need)} Orbs for that tier (you have ${ovFmt(bal)}).`, "info");
+          } else {
+            ovSetAmount(need);
+            toast(`Prefilled ${ovFmt(need)} Orbs.`, "info");
+          }
+        });
+      });
+    }
+
+    renderOrbVoidPreview();
+  }
+
+  function openOrbVoidModal() {
+    const qty = ovGetTypedAmount();
+    const ov = state.orbVoid || {};
+    if (qty <= 0) return;
+    state.ovPendingQty = qty;
+    const balance = (ov.balance !== null && ov.balance !== undefined) ? Number(ov.balance) : null;
+    const thrown = Number(ov.thrown || 0);
+    const tiers = (ov.tiers && ov.tiers.length) ? ov.tiers : DEFAULT_ORB_VOID_TIERS;
+    const projTier = [...tiers].reverse().find((t) => (thrown + qty) >= t.threshold) || null;
+    if ($("#ovModalAmount")) $("#ovModalAmount").textContent = `${ovFmt(qty)} Orbs`;
+    if ($("#ovModalBalAfter")) $("#ovModalBalAfter").textContent = balance !== null ? `${ovFmt(Math.max(0, balance - qty))} Orbs` : "--";
+    if ($("#ovModalThrownAfter")) $("#ovModalThrownAfter").textContent = `${ovFmt(thrown + qty)} Orbs`;
+    if ($("#ovModalTier")) $("#ovModalTier").textContent = projTier ? `${projTier.name} (${ovFmt(projTier.threshold)})` : "Unranked";
+    $("#orbVoidModalBackdrop")?.classList.remove("hidden");
+  }
+
+  function closeOrbVoidModal() {
+    state.ovPendingQty = 0;
+    $("#orbVoidModalBackdrop")?.classList.add("hidden");
+  }
+
+  async function confirmOrbVoidThrow() {
+    const qty = state.ovPendingQty;
+    if (qty <= 0 || state.ovBusy) return;
+    state.ovBusy = true;
+    const cBtn = $("#btnOvModalConfirm");
+    if (cBtn) { cBtn.disabled = true; cBtn.textContent = "Sending..."; }
+    renderOrbVoidPreview();
+    try {
+      const res = await api("/api/orb-void/throw", "POST", { quantity: qty, confirm: true });
+      if (res.ok) {
+        state.orbVoid = res;
+        ovSetAmount(0);
+        toast(res.message || `Sent ${ovFmt(qty)} Orbs into the Void!`, "success");
+      } else {
+        if (state.orbVoid && Array.isArray(res.history)) state.orbVoid.history = res.history;
+        if (res.rollout_gated && state.orbVoid) state.orbVoid.rollout_gated = true;
+        if (res.token_invalid && state.orbVoid) state.orbVoid.token_invalid = true;
+        toast(res.error || "Orb Void transfer failed.", "error");
+      }
+      renderOrbVoidView();
+      closeOrbVoidModal();
+    } catch (err) {
+      toast(`Orb Void request failed: ${err.message}`, "error");
+    } finally {
+      state.ovBusy = false;
+      if (cBtn) { cBtn.disabled = false; cBtn.textContent = "Confirm & Send"; }
+      renderOrbVoidPreview();
+    }
+  }
+
+  $("#btnOvRefreshBalance")?.addEventListener("click", () => loadOrbVoidStatus(true, "balance"));
+  $("#btnOvMiniBal")?.addEventListener("click", () => loadOrbVoidStatus(true, "balance"));
+  $("#btnOvRefreshBadge")?.addEventListener("click", () => loadOrbVoidStatus(true, "badge"));
+  $("#btnOvMiniBadge")?.addEventListener("click", () => loadOrbVoidStatus(true, "badge"));
+  $("#btnOvSyncAll")?.addEventListener("click", () => loadOrbVoidStatus(true, "all"));
+  $("#btnOvGoSettings")?.addEventListener("click", () => switchView("settings"));
+  $("#ovAmountInput")?.addEventListener("input", renderOrbVoidPreview);
+  $("#btnOvClear")?.addEventListener("click", () => ovSetAmount(0));
+  $("#btnOvThrow")?.addEventListener("click", openOrbVoidModal);
+  $("#btnOvModalCancel")?.addEventListener("click", closeOrbVoidModal);
+  $("#btnOvModalConfirm")?.addEventListener("click", confirmOrbVoidThrow);
+  $("#orbVoidModalBackdrop")?.addEventListener("click", (e) => {
+    if (e.target === $("#orbVoidModalBackdrop")) closeOrbVoidModal();
+  });
+  $$("[data-ov-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const add = Number(btn.dataset.ovPreset || 0);
+      const cur = ovGetTypedAmount();
+      const bal = (state.orbVoid?.balance !== null && state.orbVoid?.balance !== undefined) ? Number(state.orbVoid.balance) : null;
+      const nextVal = bal !== null ? Math.min(bal, cur + add) : (cur + add);
+      ovSetAmount(nextVal > 0 ? nextVal : add);
+    });
+  });
+  $("#btnOvPresetNext")?.addEventListener("click", () => {
+    const ov = state.orbVoid || {};
+    const nt = ov.next_tier;
+    if (!nt) { toast("You have already reached Quasar (max tier)!", "info"); return; }
+    ovSetAmount(nt.needed);
+  });
+  $("#btnOvPresetMax")?.addEventListener("click", () => {
+    const bal = (state.orbVoid?.balance !== null && state.orbVoid?.balance !== undefined) ? Number(state.orbVoid.balance) : 0;
+    if (bal <= 0) { toast("Your Orb balance is 0 or not synced yet.", "error"); return; }
+    ovSetAmount(bal);
+  });
+  $("#btnOvCopySink")?.addEventListener("click", async () => {
+    const val = $("#ovDiagSink")?.textContent?.trim() || "1586948886608478208";
+    try {
+      await navigator.clipboard.writeText(val);
+      toast("Copied Void Sink ID.", "success");
+    } catch {
+      toast("Could not copy Sink ID.", "error");
+    }
+  });
+
+  /* Quests (Discord Style) */
+  function qTaskLabel(t) {
+    switch (t) {
+      case "WATCH_VIDEO": return "VIDEO";
+      case "WATCH_VIDEO_ON_MOBILE": return "MOBILE VIDEO";
+      case "PLAY_ON_DESKTOP": return "DESKTOP PLAY";
+      case "STREAM_ON_DESKTOP": return "STREAM";
+      case "PLAY_ACTIVITY": return "ACTIVITY";
+      default: return t ? t.replaceAll("_", " ") : "QUEST";
+    }
+  }
+
+  function qFmtDuration(sec) {
+    const s = Math.max(0, Math.round(Number(sec || 0)));
+    if (s >= 60) {
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return r > 0 ? `${m}m ${r}s` : `${m}m`;
+    }
+    return `${s}s`;
+  }
+
+  function qSyncPolling() {
+    const active = Boolean(state.questsData?.active_job?.running);
+    if (active && !state.qPollTimer) {
+      state.qPollTimer = setInterval(() => {
+        if (state.view === "quests" || state.questsData?.active_job?.running) {
+          const isStandin = state.questsData?.active_job?.task_type === "PLAY_ON_DESKTOP";
+          loadQuests(isStandin, true);
+        }
+      }, 10000);
+    } else if (!active && state.qPollTimer) {
+      clearInterval(state.qPollTimer);
+      state.qPollTimer = null;
+    }
+  }
+
+  async function loadQuests(force = false, silent = false) {
+    const refBtn = $("#btnQRefresh");
+    if (refBtn && !silent) {
+      refBtn.classList.add("is-spinning");
+      refBtn.disabled = true;
+    }
+    try {
+      const res = await api(`/api/quests?force=${force ? "1" : "0"}`);
+      state.questsData = res;
+      renderQuestsView();
+      qSyncPolling();
+      if (force && !silent) {
+        if (res.token_invalid) toast("Saved Discord token is invalid (HTTP 401).", "error");
+        else if (res.ok && res.has_token) toast(`Synced ${res.counts?.total || 0} quests.`, "success");
+        else if (!res.ok) toast(res.error || "Failed to load quests.", "error");
+      }
+    } catch (err) {
+      if (!silent) toast(`Quests sync failed: ${err.message}`, "error");
+    } finally {
+      if (refBtn && !silent) {
+        refBtn.classList.remove("is-spinning");
+        refBtn.disabled = false;
+      }
+    }
+  }
+
+  function qFilteredList() {
+    const all = Array.isArray(state.questsData?.quests) ? [...state.questsData.quests] : [];
+    let list = all.filter((q) => {
+      if (state.qTab === "available") return true;
+      if (state.qTab === "enrolled") return q.enrolled && !q.claimed && !q.expired;
+      if (state.qTab === "claimed") return q.claimed;
+      return true;
+    });
+
+    if (state.qFilter === "orbs") list = list.filter((q) => Number(q.orb_amount || 0) > 0);
+    else if (state.qFilter === "video") list = list.filter((q) => q.task_type === "WATCH_VIDEO" || q.task_type === "WATCH_VIDEO_ON_MOBILE");
+    else if (state.qFilter === "play") list = list.filter((q) => q.task_type === "PLAY_ON_DESKTOP");
+    else if (state.qFilter === "activity") list = list.filter((q) => q.task_type === "PLAY_ACTIVITY");
+    else if (state.qFilter === "stream") list = list.filter((q) => q.task_type === "STREAM_ON_DESKTOP");
+
+    const claimedRank = (x) => (x.claimed ? 1 : 0);
+    if (state.qSort === "ending") {
+      list.sort((a, b) => claimedRank(a) - claimedRank(b) || (a.expires_ts || 9e12) - (b.expires_ts || 9e12));
+    } else if (state.qSort === "orbs") {
+      list.sort((a, b) => claimedRank(a) - claimedRank(b) || (b.orb_amount || 0) - (a.orb_amount || 0));
+    } else if (state.qSort === "shortest") {
+      list.sort((a, b) => claimedRank(a) - claimedRank(b) || (a.target_seconds || 9e9) - (b.target_seconds || 9e9));
+    } else {
+      list.sort((a, b) => {
+        const score = (x) => (x.claimed ? 0 : (x.completed ? 4 : x.enrolled ? 3 : x.orb_amount > 0 ? 2 : 1));
+        return score(b) - score(a);
+      });
+    }
+    return list;
+  }
+
+  function renderQuestsView() {
+    const data = state.questsData || {};
+    const hasToken = Boolean(data.has_token);
+    const tokenInvalid = Boolean(data.token_invalid);
+    const counts = data.counts || { available: 0, enrolled: 0, claimed: 0 };
+
+    if ($("#qCountAvailable")) $("#qCountAvailable").textContent = String(counts.available || 0);
+    if ($("#qCountEnrolled")) $("#qCountEnrolled").textContent = String(counts.enrolled || 0);
+    if ($("#qCountClaimed")) $("#qCountClaimed").textContent = String(counts.claimed || 0);
+    if ($("#qOrbBalance")) $("#qOrbBalance").textContent = (data.orb_balance !== null && data.orb_balance !== undefined) ? ovFmt(data.orb_balance) : "--";
+
+    const titles = {
+      available: "Available Quests",
+      enrolled: "Active Quests",
+      claimed: "Claimed Quests",
+    };
+    if ($("#qHeading")) $("#qHeading").textContent = titles[state.qTab] || "Available Quests";
+    $$(".q-tab").forEach((t) => t.classList.toggle("active", t.dataset.qTab === state.qTab));
+
+    // Notice banner
+    const banner = $("#qNoticeBanner");
+    const nTitle = $("#qNoticeTitle");
+    const nSub = $("#qNoticeSub");
+    const goSettings = $("#btnQGoSettings");
+    if (!hasToken) {
+      banner?.classList.remove("hidden");
+      if (banner) banner.className = "ov-banner is-info";
+      if (nTitle) nTitle.textContent = "Configure your Discord token to load Quests";
+      if (nSub) nSub.textContent = "Sign in via Configuration -> Sign In with Discord (recommended) to inspect and complete active Quests.";
+      goSettings?.classList.remove("hidden");
+    } else if (tokenInvalid) {
+      banner?.classList.remove("hidden");
+      if (banner) banner.className = "ov-banner is-err";
+      if (nTitle) nTitle.textContent = "Discord rejected your saved token (HTTP 401)";
+      if (nSub) nSub.textContent = "Sign in again inside Configuration to resume syncing Discord Quests.";
+      goSettings?.classList.remove("hidden");
+    } else if (data.ok === false && data.error) {
+      banner?.classList.remove("hidden");
+      if (banner) banner.className = "ov-banner is-warn";
+      if (nTitle) nTitle.textContent = "Could not load Quests";
+      if (nSub) nSub.textContent = data.error;
+      goSettings?.classList.add("hidden");
+    } else {
+      banner?.classList.add("hidden");
+      goSettings?.classList.add("hidden");
+    }
+
+    // Active job banner (synced with live quest progress so header & card always match)
+    const job = data.active_job;
+    const jobBanner = $("#qActiveBanner");
+    if (job && job.running) {
+      jobBanner?.classList.remove("hidden");
+      const matchedQ = (data.quests || []).find((x) => x.id === job.quest_id);
+      const liveDone = Math.max(Number(job.progress || 0), Number(matchedQ?.progress_seconds || 0));
+      const tgt = Math.max(1, Number(matchedQ?.target_seconds || job.target || 1));
+      const pct = Math.max(0, Math.min(100, (liveDone / tgt) * 100));
+      if ($("#qActiveTitle")) $("#qActiveTitle").textContent = `${job.quest_name} (${qTaskLabel(job.task_type)})`;
+      if ($("#qActiveSub")) $("#qActiveSub").textContent = job.status_text || `Synced ${Math.round(liveDone)}/${tgt}s`;
+      if ($("#qActiveFill")) $("#qActiveFill").style.width = `${pct}%`;
+      if ($("#qActivePct")) $("#qActivePct").textContent = `${Math.round(pct)}%`;
+    } else {
+      jobBanner?.classList.add("hidden");
+    }
+
+    // Cards grid
+    const grid = $("#qGrid");
+    if (!grid) return;
+    if (!hasToken || tokenInvalid) {
+      grid.innerHTML = `<div class="q-empty">Connect your Discord account to browse active Quests and rewards.</div>`;
+      return;
+    }
+    const list = qFilteredList();
+    if (!list.length) {
+      grid.innerHTML = `<div class="q-empty">No quests match the current tab and filter. Try switching filters or pressing Refresh.</div>`;
+      return;
+    }
+
+    const activeId = job && job.running ? job.quest_id : "";
+    grid.innerHTML = list.map((q) => {
+      const isRunning = activeId === q.id;
+      const done = isRunning ? Math.max(Number(job.progress || 0), Number(q.progress_seconds || 0)) : Number(q.progress_seconds || 0);
+      const tgt = Math.max(0, Number(q.target_seconds || 0));
+      const pct = tgt > 0 ? Math.max(0, Math.min(100, (done / tgt) * 100)) : (q.completed ? 100 : 0);
+
+      const heroBg = q.hero_url
+        ? `background-image: linear-gradient(180deg, rgba(8,10,14,0.12) 0%, rgba(11,13,18,0.92) 94%), url('${escapeHtml(q.hero_url)}');`
+        : `background: linear-gradient(135deg, ${escapeHtml(q.primary_color || "#5865f2")}33 0%, #10141c 100%);`;
+
+      let actionBtns = "";
+      if (q.claimed) {
+        actionBtns = `<button class="q-btn q-btn-done" type="button" disabled>Claimed</button>`;
+      } else if (q.completed) {
+        actionBtns = `<button class="q-btn q-btn-claim" type="button" data-q-claim="${escapeHtml(q.id)}">Claim Reward</button>`;
+      } else if (isRunning) {
+        actionBtns = `<button class="q-btn q-btn-stop" type="button" data-q-stop="1">Stop Finisher</button>`;
+      } else if (!q.enrolled) {
+        actionBtns = `
+          <button class="q-btn q-btn-secondary" type="button" data-q-info="${escapeHtml(q.id)}">${qFmtDuration(tgt)}</button>
+          <button class="q-btn q-btn-primary" type="button" data-q-enroll="${escapeHtml(q.id)}">Accept Quest</button>
+        `;
+      } else if (q.task_type === "WATCH_VIDEO" || q.task_type === "WATCH_VIDEO_ON_MOBILE") {
+        actionBtns = `
+          <button class="q-btn q-btn-secondary" type="button" disabled>${qFmtDuration(done)} / ${qFmtDuration(tgt)}</button>
+          <button class="q-btn q-btn-primary" type="button" data-q-start="${escapeHtml(q.id)}">Finish Video</button>
+        `;
+      } else if (q.task_type === "PLAY_ON_DESKTOP") {
+        actionBtns = `
+          <button class="q-btn q-btn-secondary" type="button" disabled>${qFmtDuration(done)} / ${qFmtDuration(tgt)}</button>
+          <button class="q-btn q-btn-primary" type="button" data-q-start="${escapeHtml(q.id)}">Launch Stand-In</button>
+        `;
+      } else if (q.task_type === "PLAY_ACTIVITY") {
+        actionBtns = `
+          <button class="q-btn q-btn-secondary" type="button" disabled>${qFmtDuration(done)} / ${qFmtDuration(tgt)}</button>
+          <button class="q-btn q-btn-primary" type="button" data-q-start="${escapeHtml(q.id)}">Start Activity</button>
+        `;
+      } else {
+        actionBtns = `
+          <button class="q-btn q-btn-secondary" type="button" disabled>${qTaskLabel(q.task_type)}</button>
+          <button class="q-btn q-btn-secondary" type="button" data-q-start="${escapeHtml(q.id)}">Guide</button>
+        `;
+      }
+
+      const showBar = q.enrolled || q.completed || isRunning;
+      const rwImg = q.reward_asset ? escapeHtml(q.reward_asset) : "/assets/orb.svg";
+      return `
+        <article class="q-card ${isRunning ? "is-running" : ""}">
+          <div class="q-hero" style="${heroBg}">
+            <div class="q-hero-top">
+              <span class="q-type-pill">${escapeHtml(qTaskLabel(q.task_type))}</span>
+              ${q.orb_amount > 0 ? `<span class="q-orb-tag mono"><img src="/assets/orb.svg" alt="" />${ovFmt(q.orb_amount)}</span>` : ""}
+            </div>
+            <div class="q-hero-brand">
+              ${q.logo_url ? `<img src="${escapeHtml(q.logo_url)}" alt="${escapeHtml(q.game_title)}" class="q-logo-img" onerror="this.style.display='none'" />` : `<div class="q-logo-text">${escapeHtml(q.game_title)}</div>`}
+            </div>
+          </div>
+
+          <div class="q-body">
+            <div class="q-meta-row">
+              <span class="q-publisher">Promoted by <span class="q-verified" aria-hidden="true"></span> ${escapeHtml(q.publisher)}</span>
+              ${q.ends_label ? `<span class="q-ends mono">Ends ${escapeHtml(q.ends_label)}</span>` : ""}
+            </div>
+
+            <div class="q-reward-row">
+              <div class="q-reward-icon-box">
+                <img src="${rwImg}" alt="" onerror="this.src='/assets/orb.svg'" />
+              </div>
+              <div class="q-reward-copy">
+                <div class="q-kicker">${escapeHtml(q.name)}</div>
+                <div class="q-reward-title-row">
+                  <span class="q-reward-title">${escapeHtml(q.reward_name)}</span>
+                  ${q.nitro_bonus ? `<span class="q-nitro-pill mono" title="Nitro 1.2x Orb bonus (+20%)">1.2x</span>` : ""}
+                </div>
+                <div class="q-reward-desc">${escapeHtml(q.claimed && q.claimed_label ? `You claimed this reward on ${q.claimed_label}` : (q.subtitle || ""))}</div>
+              </div>
+            </div>
+
+            ${showBar ? `
+              <div class="q-prog-wrap">
+                <div class="q-prog-track">
+                  <div class="q-prog-fill" style="width:${pct}%"></div>
+                </div>
+                <span class="q-prog-txt mono">${Math.round(pct)}%</span>
+              </div>
+            ` : ""}
+
+            <div class="q-actions">${actionBtns}</div>
+          </div>
+        </article>
+      `;
+    }).join("");
+
+    function openQuestCaptcha(sitekey, rqdata, onSolved) {
+      const qs = new URLSearchParams({ sitekey: sitekey || "", rqdata: rqdata || "" }).toString();
+      const popup = window.open(`/captcha-widget?${qs}`, "dbs_quest_captcha", "width=460,height=580,menubar=no,toolbar=no,status=no");
+      if (!popup) {
+        toast("Popup blocked by browser. Allow popups to solve the Discord captcha.", "error");
+        return;
+      }
+      const handler = (ev) => {
+        if (ev.origin !== window.location.origin) return;
+        if (ev.data && ev.data.type === "dbs_hcaptcha_done" && ev.data.token) {
+          window.removeEventListener("message", handler);
+          onSolved(ev.data.token);
+        }
+      };
+      window.addEventListener("message", handler);
+    }
+
+    async function doEnroll(qid, btn, captchaKey = "", captchaRqtoken = "") {
+      btn.disabled = true;
+      btn.textContent = "Accepting...";
+      try {
+        const res = await api("/api/quests/enroll", "POST", {
+          quest_id: qid,
+          captcha_key: captchaKey,
+          captcha_rqtoken: captchaRqtoken,
+        });
+        if (res.ok) {
+          state.questsData = res;
+          toast(res.message || "Quest accepted!", "success");
+          renderQuestsView();
+        } else if (res.captcha_required && res.captcha_sitekey) {
+          toast("Complete the captcha popup to accept this quest.", "info");
+          openQuestCaptcha(res.captcha_sitekey, res.captcha_rqdata, (token) => {
+            doEnroll(qid, btn, token, res.captcha_rqtoken || "");
+          });
+          btn.disabled = false;
+          btn.textContent = "Accept Quest";
+        } else {
+          toast(res.error || "Could not accept quest.", "error");
+          btn.disabled = false;
+          btn.textContent = "Accept Quest";
+        }
+      } catch (err) {
+        toast(`Enroll failed: ${err.message}`, "error");
+        btn.disabled = false;
+        btn.textContent = "Accept Quest";
+      }
+    }
+
+    async function doClaim(qid, btn, captchaKey = "", captchaRqtoken = "") {
+      btn.disabled = true;
+      btn.textContent = "Claiming...";
+      try {
+        const res = await api("/api/quests/claim", "POST", {
+          quest_id: qid,
+          captcha_key: captchaKey,
+          captcha_rqtoken: captchaRqtoken,
+        });
+        if (res.ok) {
+          state.questsData = res;
+          toast(res.message || "Reward claimed!", "success");
+          renderQuestsView();
+        } else if (res.captcha_required && res.captcha_sitekey) {
+          toast("Complete the captcha popup to claim this reward.", "info");
+          openQuestCaptcha(res.captcha_sitekey, res.captcha_rqdata, (token) => {
+            doClaim(qid, btn, token, res.captcha_rqtoken || "");
+          });
+          btn.disabled = false;
+          btn.textContent = "Claim Reward";
+        } else {
+          toast(res.error || "Could not claim reward.", "info");
+          btn.disabled = false;
+          btn.textContent = "Claim Reward";
+        }
+      } catch (err) {
+        toast(`Claim failed: ${err.message}`, "error");
+        btn.disabled = false;
+        btn.textContent = "Claim Reward";
+      }
+    }
+
+    grid.querySelectorAll("[data-q-enroll]").forEach((btn) => {
+      btn.addEventListener("click", () => doEnroll(btn.dataset.qEnroll, btn));
+    });
+
+    grid.querySelectorAll("[data-q-start]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const qid = btn.dataset.qStart;
+        btn.disabled = true;
+        try {
+          const res = await api("/api/quests/start", "POST", {
+            quest_id: qid,
+            channel_id: state.selectedChannelId || "",
+          });
+          if (res.ok) {
+            if (state.questsData) state.questsData.active_job = res.active_job;
+            toast(res.message || "Quest finisher started!", "success");
+            renderQuestsView();
+            qSyncPolling();
+          } else {
+            toast(res.error || "Could not start quest.", res.manual_required ? "info" : "error");
+            btn.disabled = false;
+          }
+        } catch (err) {
+          toast(`Start failed: ${err.message}`, "error");
+          btn.disabled = false;
+        }
+      });
+    });
+
+    grid.querySelectorAll("[data-q-stop]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        await api("/api/quests/stop", "POST", {});
+        toast("Quest finisher stopped.", "info");
+        loadQuests(true, true);
+      });
+    });
+
+    grid.querySelectorAll("[data-q-claim]").forEach((btn) => {
+      btn.addEventListener("click", () => doClaim(btn.dataset.qClaim, btn));
+    });
+  }
+
+  $$(".q-tab").forEach((t) => {
+    t.addEventListener("click", () => {
+      state.qTab = t.dataset.qTab || "available";
+      renderQuestsView();
+    });
+  });
+  $("#qSortSelect")?.addEventListener("change", (e) => {
+    state.qSort = e.target.value || "suggested";
+    renderQuestsView();
+  });
+  $("#qFilterSelect")?.addEventListener("change", (e) => {
+    state.qFilter = e.target.value || "all";
+    renderQuestsView();
+  });
+  $("#btnQRefresh")?.addEventListener("click", () => loadQuests(true));
+  $("#btnQGoOrbVoid")?.addEventListener("click", () => switchView("orb-void"));
+  $("#btnQGoSettings")?.addEventListener("click", () => switchView("settings"));
+  $("#btnQStopActive")?.addEventListener("click", async () => {
+    await api("/api/quests/stop", "POST", {});
+    toast("Stopped active quest runner.", "info");
+    loadQuests(true, true);
+  });
+
   /* Live Console */
   function renderLogLine(l) {
     return `<div class="log-line">
@@ -2300,6 +3739,8 @@
         state.selectedChannelId = "";
         state.badgeStudio = null;
         state.hypesquad = null;
+        state.orbVoid = null;
+        state.questsData = null;
         state.vcTimerBaseSec = 0;
         state.vcTimerAnchorMs = 0;
         if ($("#streamGuildInput")) $("#streamGuildInput").value = "";
@@ -2327,6 +3768,10 @@
           await loadBadgeStudio(tokenChanged);
         } else if (state.view === "hypesquad") {
           await loadHypeSquadStatus(tokenChanged);
+        } else if (state.view === "orb-void") {
+          await loadOrbVoidStatus(tokenChanged, "all");
+        } else if (state.view === "quests") {
+          await loadQuests(tokenChanged);
         }
       } else {
         state.guilds = [];
@@ -2337,6 +3782,10 @@
           await loadBadgeStudio(false);
         } else if (state.view === "hypesquad") {
           await loadHypeSquadStatus(false);
+        } else if (state.view === "orb-void") {
+          await loadOrbVoidStatus(false, "all");
+        } else if (state.view === "quests") {
+          await loadQuests(false);
         }
       }
     } finally {
@@ -2739,5 +4188,9 @@
     loadOverview(false, false);
   }, 65000);
 
-  loadOverview().then(connectSse);
+  loadOverview().then(() => {
+    loadAuthAccounts(false);
+    loadDashboardOrbsAndQuests(false, "all");
+    connectSse();
+  });
 })();

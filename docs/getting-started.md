@@ -25,21 +25,51 @@
 
 ---
 
-## Step 1: Install Dependencies
+## Step 1: Check or Install Python 3.10+
+
+Before running anything, open a terminal (**Command Prompt**, **PowerShell**, or **Terminal**) and check if Python is already installed:
+
+```bash
+python --version
+```
+*(On Windows you can also try `py -3 --version`; on macOS/Linux try `python3 --version`.)*
+
+If you see **`Python 3.10`** or newer, skip to **Step 2**. If Python is missing, older than 3.10, or shows *"not recognized"*:
+
+- **Windows (recommended):**
+  1. Download the latest Python installer from **[https://www.python.org/downloads/](https://www.python.org/downloads/)** (or run `winget install Python.Python.3.12`).
+  2. **Important:** On the first installer screen, check **`Add python.exe to PATH`** at the bottom before clicking **Install Now**.
+  3. Close and reopen your terminal, then run `python --version` again to confirm.
+- **macOS:**
+  ```bash
+  brew install python
+  ```
+  *(Or download the macOS installer from [python.org/downloads](https://www.python.org/downloads/).)*
+- **Linux (Ubuntu / Debian):**
+  ```bash
+  sudo apt update && sudo apt install -y python3 python3-pip
+  ```
+
+> [!WARNING]
+> **Windows Microsoft Store Alias Trap:** If typing `python` opens the Microsoft Store instead of printing a version number, install Python from [python.org/downloads](https://www.python.org/downloads/) with **Add python.exe to PATH** checked, or disable the `python.exe` aliases under **Windows Settings -> Apps -> Advanced app settings -> App execution aliases**.
+
+---
+
+## Step 2: Install Dependencies
 
 Clone or extract the repository, open a terminal inside the project folder, and run:
 
 ```bash
-python --version
 pip install -r requirements.txt
 ```
+*(If `pip` is not found, run `python -m pip install -r requirements.txt` instead.)*
 
 > [!TIP]
 > On Windows, if you double-click **`launch_app.bat`**, it automatically checks whether `cryptography` and `dave.py` are installed and runs `pip install -r requirements.txt` for you if anything is missing.
 
 ---
 
-## Step 2: Launch via `launch_app.bat` or `main.py`
+## Step 3: Launch via `launch_app.bat` or `main.py`
 
 You have two ways to start the launcher:
 
@@ -72,7 +102,7 @@ Both open the interactive emerald-themed mode menu:
 
 ---
 
-## Step 3: Obtain Your Credentials
+## Step 4: Obtain Your Credentials
 
 All credentials are stored locally in **`session.json`** and shared between the Desktop App and Terminal Mode.
 
@@ -81,13 +111,13 @@ All credentials are stored locally in **`session.json`** and shared between the 
 > [!TIP]
 > **Best method:** Use the built-in **Email + Password + 2FA** login inside **Configuration** instead of copying a browser token. It mints a **separate session token** via `/api/v9/auth/login`, avoiding browser logouts and `HTTP 401` / `Gateway 4004` errors on affected accounts. Your password is never stored.
 
-1. Open **Configuration -> SIGN IN WITH DISCORD (DEDICATED SESSION)**.
-2. Choose **Main Discord Token** (or **Alt Viewer Token**).
-3. Enter your **Email** and **Password**, then click **SIGN IN**.
+1. Click the **`Log In`** pill in the **top-right corner** (or open **Configuration -> Connected Discord Accounts -> Log In / Add Alt**).
+2. Choose **Main** (or **Alt**) at the top right of the Discord-style login popup.
+3. Enter your **Email or Phone** and **Password**, then click **Log In**.
 4. If prompted:
-   - **New login location email:** Click the **Verify Login** link in your email, then click **SIGN IN** again.
-   - **Captcha:** Click **OPEN CAPTCHA WINDOW** and complete the hCaptcha in the visible popup.
-   - **2FA (Authenticator app):** Enter your 6-digit code and click **VERIFY 2FA**.
+   - **New login location email:** Click the verification link in your email, then click **I Verified, Log In Again**.
+   - **Captcha:** Complete the visible hCaptcha popup that opens automatically.
+   - **2FA (Authenticator app):** Enter your 6-digit code and click **Verify & Log In**.
 5. The dedicated token is saved directly to `session.json`.
 
 ### A2. Alternative: Manual Browser Token Copy
